@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>말로돌봄 (VoiceCare AI) — 장기요양 AI 음성 돌봄 비서</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: { 900: '#14284B', 800: '#1E3A66', 700: '#274B82', 50: '#EEF3FA' },
+            tealmed: { 700: '#0F766E', 600: '#0D9488', 50: '#F0FDFA' },
+            canvas: '#F7F9FC'
+          },
+          fontFamily: {
+            sans: ['Pretendard', 'Noto Sans KR', '-apple-system', 'BlinkMacSystemFont', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { font-family: 'Pretendard', 'Noto Sans KR', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: #F7F9FC; color: #0F172A; }
+
+    /* Large Text Accessibility Mode for 50-60s Caregivers & Elderly */
+    body.large-text { font-size: 118%; }
+    body.large-text .text-xs { font-size: 0.92rem !important; line-height: 1.45 !important; }
+    body.large-text .text-sm { font-size: 1.08rem !important; line-height: 1.5 !important; }
+    body.large-text .text-base { font-size: 1.22rem !important; line-height: 1.55 !important; }
+    body.large-text .text-lg { font-size: 1.38rem !important; }
+    body.large-text .text-xl { font-size: 1.55rem !important; }
+    body.large-text button { min-height: 44px; }
+
+    /* Live Voice Waveform */
+    .wave-bar {
+      width: 5px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      animation: waveBounce 0.65s ease-in-out infinite alternate;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.12s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.24s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.36s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.18s; }
+    @keyframes waveBounce {
+      from { height: 10px; opacity: 0.6; }
+      to { height: 38px; opacity: 1; }
+    }
+    .rec-pulse {
+      animation: pulseGlow 1.35s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+    @keyframes pulseGlow {
+      0% { transform: scale(0.97); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+      70% { transform: scale(1.03); box-shadow: 0 0 0 24px rgba(220, 38, 38, 0); }
+      100% { transform: scale(0.97); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+
+    .scroll-hide::-webkit-scrollbar { display: none; }
+    .scroll-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Print Styling for Official NHIS Form */
+    @media print {
+      body * { visibility: hidden; }
+      #printDocumentArea, #printDocumentArea * { visibility: visible; }
+      #printDocumentArea {
+        position: fixed;
+        inset: 0;
+        background: #FFFFFF;
+        padding: 28px;
+        color: #000000;
+        border: none !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Sticky Commercial SaaS Header -->
+  <header class="sticky top-0 z-40 bg-[#14284B] text-white shadow-md">
+    <div class="max-w-[1180px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">말로돌봄</h1>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white/15 text-teal-200 tracking-wide">VoiceCare AI</span>
+          </div>
+          <p class="text-xs text-slate-300 hidden sm:block">경산 온마을 주간보호센터 · 장기요양 AI 음성 돌봄 비서</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Caregiver Badge + Accessibility -->
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <button onclick="speakBriefing()" id="headerTtsBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-semibold transition border border-white/15" title="현재 어르신 상태 음성 안내">
+          <svg class="w-4 h-4 text-teal-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+          </svg>
+          <span>음성 안내</span>
+        </button>
+
+        <button onclick="toggleLargeText()" id="largeTextBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-semibold transition border border-white/15" title="큰 글씨 모드 전환">
+          <span class="font-extrabold text-amber-300">가+</span>
+          <span class="hidden sm:inline">큰 글씨</span>
+          <span id="largeTextState" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">OFF</span>
+        </button>
+
+        <div class="flex items-center gap-2 pl-2 sm:pl-3 border-l border-white/20">
+          <div class="w-8 h-8 rounded-full bg-amber-500 text-white font-extrabold text-xs flex items-center justify-center shadow">허</div>
+          <div class="hidden md:block leading-tight">
+            <p class="text-xs font-bold text-white">허석범 요양보호사</p>
+            <p class="text-[11px] text-teal-200">담당 케어매니저</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sub-header: Greeting & Switchable Gyeongsan Senior Profiles -->
+    <div class="bg-[#1B345E] border-t border-white/10">
+      <div class="max-w-[1180px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <p class="text-xs sm:text-sm text-slate-100 font-medium">
+          👋 안녕하세요, <strong class="text-amber-300 font-bold">허석범</strong>님! 오늘도 따뜻한 돌봄 감사합니다.
+        </p>
+        <div class="flex items-center gap-2 overflow-x-auto scroll-hide pb-0.5" id="seniorSwitcher"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Responsive Workspace (Desktop Sidebar + Content, Mobile Bottom Nav) -->
+  <div class="flex-1 max-w-[1180px] w-full mx-auto px-4 sm:px-6 py-5 pb-24 lg:pb-8 flex gap-6">
+
+    <!-- Desktop Left Sidebar Navigation -->
+    <aside class="hidden lg:flex flex-col w-60 shrink-0 gap-2">
+      <nav class="bg-white rounded-2xl border border-slate-200 p-2.5 shadow-sm space-y-1 sticky top-36">
+        <p class="px-3 pt-1 pb-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">주요 돌봄 메뉴</p>
+        <button onclick="switchTab('voice')" id="side-voice" class="nav-side-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-bold transition"></button>
+        <button onclick="switchTab('analysis')" id="side-analysis" class="nav-side-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-bold transition"></button>
+        <button onclick="switchTab('encyclopedia')" id="side-encyclopedia" class="nav-side-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-bold transition"></button>
+        <button onclick="switchTab('forms')" id="side-forms" class="nav-side-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-bold transition"></button>
+        <button onclick="switchTab('alerts')" id="side-alerts" class="nav-side-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-bold transition"></button>
+
+        <div class="mt-4 pt-3 border-t border-slate-100 px-3 pb-1 space-y-2">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+            <p class="text-[11px] font-bold text-slate-500">현재 선택 어르신</p>
+            <p id="sideSeniorName" class="text-sm font-extrabold text-[#14284B] mt-0.5"></p>
+            <p id="sideSeniorRisk" class="text-xs font-semibold mt-1"></p>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            본 앱은 의료 진단이 아닌 이상징후 조기 감지 및 신속한 의료·보호자 연계를 돕는 돌봄 지원 도구입니다.
+          </p>
+        </div>
+      </nav>
+    </aside>
+
+    <!-- Main Dynamic Content Area -->
+    <main class="flex-1 min-w-0 space-y-5">
+
+      <!-- Active Senior Context Banner -->
+      <section id="seniorContextCard" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <div id="ctxAvatar" class="w-12 h-12 rounded-2xl bg-navy-50 text-[#14284B] font-extrabold text-lg flex items-center justify-center shrink-0 border border-slate-200">김</div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="ctxName" class="text-lg sm:text-xl font-extrabold text-[#14284B]">김순자 어르신</h2>
+              <span id="ctxGrade" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">장기요양 3등급</span>
+              <span id="ctxRiskBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full"></span>
+            </div>
+            <p id="ctxConditions" class="text-xs sm:text-sm text-slate-600 mt-1"></p>
+            <p id="ctxTrendNote" class="text-xs font-semibold text-orange-700 mt-1"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="switchTab('analysis')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+            30일 추이 보기
+          </button>
+          <button onclick="switchTab('alerts')" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">
+            보호자 카톡
+          </button>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           TAB 1: 음성 돌봄 (15초 보고 — 1. 말하기 → 2. 확인 → 3. 전송)
+           ========================================================= -->
+      <section id="tab-voice" class="space-y-5">
+        <!-- 3-Step Visual Progress Bar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="grid grid-cols-3 gap-2 sm:gap-4">
+            <div id="progStep1" class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#14284B] text-white transition">
+              <span class="w-6 h-6 rounded-full bg-white text-[#14284B] font-extrabold text-xs flex items-center justify-center shrink-0">1</span>
+              <div class="leading-tight">
+                <p class="text-xs sm:text-sm font-bold">말하기</p>
+                <p class="text-[11px] opacity-80 hidden sm:block">15초 음성 보고</p>
+              </div>
+            </div>
+            <div id="progStep2" class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-100 text-slate-500 transition">
+              <span class="w-6 h-6 rounded-full bg-slate-300 text-white font-extrabold text-xs flex items-center justify-center shrink-0">2</span>
+              <div class="leading-tight">
+                <p class="text-xs sm:text-sm font-bold">확인</p>
+                <p class="text-[11px] opacity-80 hidden sm:block">이상징후·서식 검토</p>
+              </div>
+            </div>
+            <div id="progStep3" class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-100 text-slate-500 transition">
+              <span class="w-6 h-6 rounded-full bg-slate-300 text-white font-extrabold text-xs flex items-center justify-center shrink-0">3</span>
+              <div class="leading-tight">
+                <p class="text-xs sm:text-sm font-bold">전송</p>
+                <p class="text-[11px] opacity-80 hidden sm:block">서류 마감·안부 발송</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Voice Recorder + Custom Input Grid -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <!-- Left: Giant 15s Voice Recorder -->
+          <div class="xl:col-span-5 bg-gradient-to-br from-[#14284B] via-[#1B3664] to-[#0F4C5C] rounded-3xl p-6 text-white shadow-lg flex flex-col items-center justify-center text-center">
+            <span class="text-xs font-bold px-3 py-1 rounded-full bg-white/15 text-teal-200 mb-4">
+              허석범 요양보호사 · 15초 구어체 음성 보고
+            </span>
+
+            <button id="micBtn" onclick="toggleRecording()" class="w-32 h-32 rounded-full bg-orange-500 hover:bg-orange-400 active:scale-95 transition flex flex-col items-center justify-center shadow-2xl border-4 border-white/25">
+              <svg id="micSvg" class="w-12 h-12 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+              </svg>
+              <div id="waveBox" class="hidden flex flex-col items-center">
+                <div class="flex items-center justify-center gap-1.5 h-9">
+                  <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+                </div>
+                <span id="recCountdown" class="text-xs font-extrabold mt-1">00:15</span>
+              </div>
+            </button>
+
+            <h3 id="micTitle" class="text-xl font-extrabold mt-5">눌러서 15초 말씀하세요</h3>
+            <p id="micSub" class="text-xs sm:text-sm text-slate-200 mt-1.5 leading-relaxed max-w-xs">
+              경북 사투리·구어체로 편하게 말씀하시면 AI가 22종 질환·응급 징후를 감지하고 공단 서식을 자동 완성합니다.
+            </p>
+          </div>
+
+          <!-- Right: 6 One-Tap Scenarios + Custom Free-Text Analyzer -->
+          <div class="xl:col-span-7 bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm sm:text-base font-extrabold text-[#14284B]">현장 음성 보고 빠른 시연 (6종 시나리오)</h3>
+                <span class="text-xs text-slate-400 font-medium">터치 시 즉시 AI 정밀 분석</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="scenarioGrid"></div>
+            </div>
+
+            <!-- Custom Symptom Free-Text Input -->
+            <div class="pt-3 border-t border-slate-100">
+              <label for="customSymptomInput" class="block text-xs font-bold text-slate-600 mb-1.5">
+                직접 입력 또는 음성 인식 내용 수정 (예: "가슴이 답답하고 숨이 차요", "허리에 물집이 잡혔어요", "변을 4일째 못 봤어요")
+              </label>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <textarea id="customSymptomInput" rows="2" placeholder="어르신의 증상이나 돌봄 내용을 자유롭게 입력해 보세요..." class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white resize-none"></textarea>
+                <button onclick="analyzeCustomInput()" class="sm:w-36 px-4 py-2.5 rounded-xl bg-[#14284B] hover:bg-[#1E3A66] text-white text-sm font-bold shadow transition shrink-0">
+                  AI 정밀 분석
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Real-Time Extraction & Step 2/3 Workspace -->
+        <div id="aiWorkspace" class="hidden space-y-5">
+          <!-- Confirmation Header -->
+          <div class="bg-teal-50 border border-teal-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold text-sm">✓</span>
+              <div>
+                <p class="text-sm font-extrabold text-teal-950">허석범님의 15초 음성 보고가 분석되었습니다</p>
+                <p id="analyzedRawQuote" class="text-xs text-teal-800 mt-0.5"></p>
+              </div>
+            </div>
+            <button onclick="speakAnalysisResult()" class="px-3.5 py-2 rounded-xl bg-white border border-teal-300 text-teal-800 text-xs font-bold hover:bg-teal-100 transition">
+              🔊 분석 결과 듣기
+            </button>
+          </div>
+
+          <!-- Detected Diseases / Red Flags + Structured Vitals -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Detected Diseases & Guidance -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-[#14284B]">AI 감지 질환·이상징후 및 대응 가이드</h3>
+                <span id="overallSeverityBadge" class="text-xs font-extrabold px-3 py-1 rounded-full"></span>
+              </div>
+              <div id="detectedDiseaseList" class="space-y-3"></div>
+            </div>
+
+            <!-- Extracted Vitals & Pattern Tags -->
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-[#14284B]">자동 추출 활력·생활 지표</h3>
+                <span class="text-[11px] font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">승인 시 30일 차트 반영</span>
+              </div>
+              <div id="extractedTagsGrid" class="grid grid-cols-2 gap-2.5"></div>
+            </div>
+          </div>
+
+          <!-- Editable NHIS Form Draft + Guardian KakaoTalk Preview -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- NHIS Draft -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-base font-extrabold text-[#14284B]">공단 표준 서식 초안 (상태변화·급여제공기록지)</h3>
+                  <p class="text-xs text-slate-500">작성자: 허석범 요양보호사 · 내용을 직접 수정할 수 있습니다</p>
+                </div>
+                <span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">공단 기준 충족</span>
+              </div>
+              <textarea id="draftNhisText" rows="4" class="w-full rounded-xl border border-slate-300 bg-slate-50 p-3.5 text-sm text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white"></textarea>
+              <div class="flex flex-wrap gap-2 text-xs">
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">☑ 신체활동지원 40분</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">☑ 인지·정서지원 30분</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">☑ 건강·간호연계 확인</span>
+              </div>
+            </div>
+
+            <!-- Guardian KakaoTalk Preview -->
+            <div class="lg:col-span-5 bg-[#BACEE0] rounded-2xl p-4 flex flex-col justify-between gap-3">
+              <div class="bg-white rounded-2xl overflow-hidden shadow-sm">
+                <div class="bg-[#FEE500] px-4 py-2 flex items-center justify-between">
+                  <span class="text-xs font-extrabold text-slate-900">💬 보호자 카카오톡 안부 리포트</span>
+                  <span id="draftGuardianName" class="text-[11px] font-bold text-slate-700"></span>
+                </div>
+                <div class="p-3.5 space-y-2">
+                  <textarea id="draftKakaoText" rows="4" class="w-full text-xs sm:text-sm text-slate-800 leading-relaxed bg-transparent focus:outline-none resize-none"></textarea>
+                  <p class="text-[11px] font-bold text-slate-500 border-t border-slate-100 pt-2">
+                    경산 온마을 주간보호센터 · 담당 요양보호사 허석범 드림
+                  </p>
+                </div>
+              </div>
+              <button onclick="approveAndSendAll()" class="w-full py-3.5 rounded-xl bg-[#14284B] hover:bg-[#1E3A66] text-white text-sm sm:text-base font-extrabold shadow-lg transition flex items-center justify-center gap-2">
+                <span>✅ 원클릭 승인 및 전송 (서식 저장 + 30일 반영 + 카톡 발송)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           TAB 2: 30일 정밀 분석 (15개 지표 + SVG 차트 + 이중 요약)
+           ========================================================= -->
+      <section id="tab-analysis" class="hidden space-y-5">
+        <!-- Dual Plain-Language 30-Day Summaries -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- For Elderly User -->
+          <div class="bg-gradient-to-br from-teal-50 to-white rounded-2xl border border-teal-200 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base font-extrabold text-teal-900">🌿 어르신을 위한 쉬운 30일 건강 이야기</h3>
+              <button onclick="speakText(document.getElementById('elderFriendlySummary').textContent)" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shrink-0">
+                🔊 음성으로 듣기
+              </button>
+            </div>
+            <p id="elderFriendlySummary" class="text-sm sm:text-base text-slate-800 leading-relaxed font-medium"></p>
+          </div>
+
+          <!-- For Caregiver (허석범) / Nurse / Guardian -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base font-extrabold text-[#14284B]">📋 허석범님과 어르신을 위한 30일 맞춤 요약</h3>
+              <button onclick="speakCaregiverSummary()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition shrink-0">
+                🔊 요약 듣기
+              </button>
+            </div>
+            <ul id="caregiverSummaryList" class="space-y-2 text-xs sm:text-sm text-slate-700"></ul>
+          </div>
+        </div>
+
+        <!-- Interactive 30-Day SVG Trend Chart Panel -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 id="chartMetricTitle" class="text-lg font-extrabold text-[#14284B]">식욕 및 식사량</h3>
+                <span id="chartMetricBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full"></span>
+              </div>
+              <p id="chartMetricDesc" class="text-xs sm:text-sm text-slate-500 mt-0.5"></p>
+            </div>
+            <div class="flex items-center gap-3 text-xs font-semibold text-slate-600">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-emerald-100 border border-emerald-400 inline-block"></span>개인 30일 기준선</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span>기준선 이탈</span>
+            </div>
+          </div>
+
+          <!-- Tooltip Bar -->
+          <div id="chartTooltipBar" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 flex flex-wrap items-center justify-between gap-2">
+            <span>차트의 날짜 점을 클릭하거나 마우스를 올리면 정확한 30일 수치를 확인할 수 있습니다.</span>
+          </div>
+
+          <!-- Responsive SVG Container -->
+          <div class="w-full overflow-x-auto">
+            <svg id="trendSvg" viewBox="0 0 860 250" class="w-full min-w-[600px] h-auto select-none"></svg>
+          </div>
+        </div>
+
+        <!-- 4 Category Filters + 15 Metric Cards Grid -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-extrabold text-[#14284B]">어르신 핵심 15대 건강·생활 지표 (카드를 눌러 30일 추이 확인)</h3>
+            <div class="flex flex-wrap gap-1.5" id="metricCategoryFilters"></div>
+          </div>
+          <div id="metricsGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           TAB 3: 질환·이상징후 도감 (22종 어르신 질환·응급 도감)
+           ========================================================= -->
+      <section id="tab-encyclopedia" class="hidden space-y-5">
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs sm:text-sm text-amber-950 font-medium flex items-start gap-2.5">
+          <span class="text-base">ℹ️</span>
+          <span><strong>돌봄 지원 안내:</strong> 본 기능은 의료 진단이 아닌 장기요양 현장의 이상징후 조기 감지 및 신속한 의료·보호자 연계를 돕는 돌봄 지원 도구입니다.</span>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input id="diseaseSearchInput" oninput="renderDiseaseGrid()" type="text" placeholder="질환명, 증상 또는 현장 표현 검색 (예: 뇌졸중, 섬망, 사레, 욕창, 저혈당, 배뇨통...)" class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white" />
+          </div>
+          <div class="flex flex-wrap gap-1.5" id="diseaseCategoryFilters"></div>
+        </div>
+
+        <div id="diseaseGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- =========================================================
+           TAB 4: 공단 서류함 (상태변화기록지 & 급여제공기록지 인쇄)
+           ========================================================= -->
+      <section id="tab-forms" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-extrabold text-[#14284B]">국민건강보험공단 의무 서류함</h3>
+            <p class="text-xs sm:text-sm text-slate-500">허석범 요양보호사가 작성·승인한 기록을 공단 표준 양식으로 확인하고 즉시 인쇄/PDF 저장합니다.</p>
+          </div>
+          <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-[#14284B] hover:bg-[#1E3A66] text-white text-sm font-bold shadow transition">
+            🖨️ 현재 서식 인쇄 / PDF 저장
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Saved Records List -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-extrabold text-slate-800">저장된 기록 목록 (<span id="formsCount">0</span>건)</h4>
+              <span class="text-xs text-teal-700 font-bold">클릭하여 서식 미리보기</span>
+            </div>
+            <div id="savedFormsList" class="space-y-2.5 max-h-[540px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Official NHIS Printable Form Preview -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm" id="printDocumentArea">
+            <div class="border-b-2 border-slate-900 pb-3 text-center">
+              <p class="text-xs font-bold text-slate-500">노인장기요양보험법 시행규칙 표준 서식 (말로돌봄 AI 자동생성)</p>
+              <h4 id="nhisDocTitle" class="text-xl font-extrabold text-slate-900 mt-1">장기요양 상태변화 및 급여제공기록지</h4>
+            </div>
+
+            <table class="w-full border-collapse border border-slate-300 text-xs sm:text-sm mt-4">
+              <tbody>
+                <tr>
+                  <th class="border border-slate-300 bg-slate-100 p-2.5 text-left w-28">기관명</th>
+                  <td class="border border-slate-300 p-2.5 font-semibold">경산 온마을 주간보호센터</td>
+                  <th class="border border-slate-300 bg-slate-100 p-2.5 text-left w-28">작성일자</th>
+                  <td id="nhisDocDate" class="border border-slate-300 p-2.5 font-semibold">2026-12-03</td>
+                </tr>
+                <tr>
+                  <th class="border border-slate-300 bg-slate-100 p-2.5 text-left">수급자 성명</th>
+                  <td id="nhisDocSenior" class="border border-slate-300 p-2.5 font-bold text-[#14284B]">김순자 어르신</td>
+                  <th class="border border-slate-300 bg-slate-100 p-2.5 text-left">작성자</th>
+                  <td class="border border-slate-300 p-2.5 font-bold">허석범 요양보호사</td>
+                </tr>
+                <tr>
+                  <th class="border border-slate-300 bg-slate-100 p-2.5 text-left">제공 급여</th>
+                  <td colspan="3" class="border border-slate-300 p-2.5">
+                    <div class="flex flex-wrap gap-3 text-xs font-semibold">
+                      <span>☑ 신체활동지원</span>
+                      <span>☑ 인지관리 및 의사소통</span>
+                      <span>☑ 건강관리·활력관찰</span>
+                      <span>☑ 기능회복훈련</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <th class="border border-slate-300 bg-slate-100 p-2.5 text-left">감지 징후</th>
+                  <td colspan="3" id="nhisDocTags" class="border border-slate-300 p-2.5 font-semibold text-orange-700"></td>
+                </tr>
+                <tr>
+                  <th class="border border-slate-300 bg-slate-100 p-2.5 text-left align-top">상태변화 및<br/>조치내용</th>
+                  <td colspan="3" id="nhisDocBody" class="border border-slate-300 p-3 leading-relaxed whitespace-pre-line"></td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="mt-5 flex items-center justify-between text-xs text-slate-600 pt-3 border-t border-slate-200">
+              <span>관리자(원장/간호사) 검토: <strong class="text-emerald-700">승인 완료</strong></span>
+              <span>작성자 서명: <strong class="text-slate-900">허석범 (인)</strong></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           TAB 5: 보호자 소통·알림 센터 (경보 + 카카오톡 발송함)
+           ========================================================= -->
+      <section id="tab-alerts" class="hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left: Active Alerts & Nurse/Director Action Log -->
+          <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-extrabold text-[#14284B]">🚨 이상징후 경보 및 간호사·원장 보고</h3>
+                <p class="text-xs text-slate-500">허석범 요양보호사 확인 · 원장/간호사 알림 연계</p>
+              </div>
+              <span id="activeAlertCount" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-red-100 text-red-700"></span>
+            </div>
+            <div id="alertsLogList" class="space-y-3"></div>
+          </div>
+
+          <!-- Right: Guardian KakaoTalk Chat Log & Quick Send -->
+          <div class="lg:col-span-6 bg-[#BACEE0] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between bg-white/80 backdrop-blur rounded-xl px-4 py-2.5">
+                <div>
+                  <p class="text-sm font-extrabold text-slate-900">💬 보호자 카카오톡 안심 알림톡</p>
+                  <p id="kakaoHeaderSub" class="text-xs text-slate-600"></p>
+                </div>
+                <span class="text-[11px] font-bold bg-[#FEE500] text-slate-900 px-2.5 py-1 rounded-full">실시간 연동</span>
+              </div>
+              <div id="kakaoChatList" class="space-y-3 max-h-[380px] overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Quick Message Composer -->
+            <div class="bg-white rounded-xl p-3 flex gap-2 shadow">
+              <input id="quickKakaoInput" type="text" placeholder="보호자님께 보낼 추가 안부 메시지를 입력하세요..." class="flex-1 text-sm bg-transparent focus:outline-none px-1" />
+              <button onclick="sendQuickKakao()" class="px-4 py-2 rounded-lg bg-[#FEE500] hover:bg-yellow-400 text-slate-900 text-xs sm:text-sm font-extrabold transition shrink-0">
+                전송
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 px-2 py-1.5 grid grid-cols-5 shadow-lg">
+    <button onclick="switchTab('voice')" id="mob-voice" class="nav-mob-btn flex flex-col items-center py-1 rounded-xl text-xs font-bold"></button>
+    <button onclick="switchTab('analysis')" id="mob-analysis" class="nav-mob-btn flex flex-col items-center py-1 rounded-xl text-xs font-bold"></button>
+    <button onclick="switchTab('encyclopedia')" id="mob-encyclopedia" class="nav-mob-btn flex flex-col items-center py-1 rounded-xl text-xs font-bold"></button>
+    <button onclick="switchTab('forms')" id="mob-forms" class="nav-mob-btn flex flex-col items-center py-1 rounded-xl text-xs font-bold"></button>
+    <button onclick="switchTab('alerts')" id="mob-alerts" class="nav-mob-btn flex flex-col items-center py-1 rounded-xl text-xs font-bold"></button>
+  </nav>
+
+  <!-- Disease Detail Modal -->
+  <div id="diseaseModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <span id="modalDiseaseCat" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700"></span>
+          <h3 id="modalDiseaseName" class="text-xl font-extrabold text-[#14284B] mt-1.5"></h3>
+        </div>
+        <button onclick="closeDiseaseModal()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-lg flex items-center justify-center">✕</button>
+      </div>
+
+      <p id="modalDiseaseDesc" class="text-sm text-slate-700 leading-relaxed"></p>
+
+      <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2">
+        <p class="text-xs font-extrabold text-slate-600">주요 경고 징후 (체크리스트)</p>
+        <ul id="modalDiseaseSigns" class="space-y-1.5 text-sm text-slate-800"></ul>
+      </div>
+
+      <div class="bg-blue-50/70 rounded-2xl p-4 border border-blue-200 space-y-1.5">
+        <p class="text-xs font-extrabold text-blue-800">🎙️ 말로돌봄 AI 음성 감지 키워드</p>
+        <div id="modalDiseaseKeywords" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div class="space-y-2.5">
+        <p class="text-xs font-extrabold text-slate-600">단계별 현장 대응 가이드</p>
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm">
+          <strong class="text-amber-900">🟡 요양보호사(허석범)·보호자 연락 기준:</strong>
+          <p id="modalGuideCaregiver" class="text-slate-800 mt-0.5"></p>
+        </div>
+        <div class="p-3 rounded-xl bg-orange-50 border border-orange-200 text-xs sm:text-sm">
+          <strong class="text-orange-900">🟠 간호사·담당 의사 진료 연계 기준:</strong>
+          <p id="modalGuideDoctor" class="text-slate-800 mt-0.5"></p>
+        </div>
+        <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm">
+          <strong class="text-red-900">🔴 즉시 119 신고 / 응급실 이송 기준:</strong>
+          <p id="modalGuideEmergency" class="text-slate-800 mt-0.5"></p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-200">
+        <button id="modalPinBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition"></button>
+        <button id="modalSimBtn" class="px-4 py-2.5 rounded-xl bg-[#14284B] hover:bg-[#1E3A66] text-white text-xs sm:text-sm font-bold transition">
+          🎙️ 이 증상으로 음성 보고 시뮬레이션
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none opacity-0 transition-all duration-300 fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 bg-[#14284B] text-white px-4 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2 max-w-md border border-white/15">
+    <span class="text-teal-300 text-base">✓</span>
+    <span id="toastMsg"></span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. COMPREHENSIVE 22-CONDITION ELDERLY DISEASE & SYMPTOM KNOWLEDGE BASE
+    // =========================================================================
+    const DISEASES = [
+      // 만성질환 (5)
+      {
+        id: 'hypertension', cat: '만성질환', name: '고혈압 (혈압 급상승·변동)', severity: '주의',
+        desc: '어르신에게 가장 흔한 만성질환으로, 혈압이 갑자기 오르거나 아침·저녁 변동폭이 커지면 뇌졸중과 심장질환 위험이 높아집니다.',
+        signs: ['수축기 혈압 160mmHg 이상 또는 평소보다 20mmHg 이상 급상승', '뒷목 뻐근함, 두통, 어지러움, 얼굴 화끈거림', '혈압약 복용 누락 후 오후 두근거림'],
+        keywords: ['혈압', '뒷목', '두통', '어지럽', '160', '170', '180', '혈압약'],
+        caregiverGuide: '안정을 취하게 한 뒤 10분 후 혈압을 재측정하고, 허석범 요양보호사가 보호자에게 당일 수치를 공유합니다.',
+        doctorGuide: '160/100mmHg 이상이 2회 이상 지속되거나 어지러움·두통이 동반되면 당일 간호사 보고 및 외래 진료를 연계합니다.',
+        emergencyGuide: '혈압 180/120mmHg 이상이면서 극심한 두통, 흉통, 시야 흐림, 한쪽 마비가 동반되면 즉시 119에 신고합니다.'
+      },
+      {
+        id: 'diabetes', cat: '만성질환', name: '당뇨병 (저혈당·고혈당 위기)', severity: '경고',
+        desc: '식사량 감소나 약물 복용 시간 불일치로 혈당이 70mg/dL 이하로 떨어지는 저혈당은 노인 낙상과 의식 저하의 주요 원인입니다.',
+        signs: ['식은땀, 손 떨림, 갑작스러운 어지러움·기운 빠짐 (저혈당)', '혈당 70mg/dL 미만 또는 250mg/dL 이상 지속', '극심한 갈증, 잦은 소변, 졸림 및 혼동'],
+        keywords: ['저혈당', '혈당', '식은땀', '손떨림', '어지러', '당뇨', '기운', '64', '사탕'],
+        caregiverGuide: '의식이 명료한 저혈당(70 미만) 시 주스·사탕 등 단순당 15g 섭취 후 15분 뒤 재측정하고 보호자에게 알립니다.',
+        doctorGuide: '식사량 저하로 저혈당이 반복되거나 혈당 250 이상이 지속되면 원장·간호사 보고 및 투약 용량 조정을 문의합니다.',
+        emergencyGuide: '의식이 흐려지거나 삼키지 못하는 중증 저혈당·경련 시 억지로 음식을 먹이지 말고 즉시 119에 신고합니다.'
+      },
+      {
+        id: 'heart', cat: '만성질환', name: '심장질환 (협심증·심부전·부정맥)', severity: '경고',
+        desc: '심방세동이나 심부전이 있는 어르신은 맥박 불규칙, 다리 부종, 누웠을 때 숨참 등의 전조 증상을 세심히 살펴야 합니다.',
+        signs: ['가슴 두근거림, 맥박이 불규칙하거나 100회 이상·50회 미만', '발목·정강이 부종 증가 및 며칠 사이 체중 2kg 이상 급증', '조금만 걸어도 숨이 차거나 밤에 누우면 기침·호흡곤란'],
+        keywords: ['심장', '두근', '부정맥', '맥박', '발목 부종', '부었', '숨차', '가슴'],
+        caregiverGuide: '활동을 멈추고 상체를 세워 쉬게 하며 맥박·혈압·부종 상태를 기록해 보호자와 공유합니다.',
+        doctorGuide: '부종 악화, 맥박 불규칙, 경미한 숨참이 새로 나타나면 당일 간호사 보고 및 심장내과 진료를 연계합니다.',
+        emergencyGuide: '가슴을 쥐어짜는 통증이 5분 이상 지속되거나 실신·심한 호흡곤란이 나타나면 즉시 119에 신고합니다.'
+      },
+      {
+        id: 'arthritis', cat: '만성질환', name: '퇴행성 관절염 (만성 통증·보행 저하)', severity: '주의',
+        desc: '무릎·허리·고관절 통증이 심해지면 활동량이 줄고 근력이 약화되어 낙상과 우울감으로 이어지기 쉽습니다.',
+        signs: ['무릎·허리 시큰거림, 계단이나 일어서기 시 통증 호소 증가', '관절 부위 열감·부종 또는 다리를 절뚝거림', '통증으로 인한 수면 방해 및 외출·활동 거부'],
+        keywords: ['무릎', '관절', '시큰', '허리', '쑤시', '절뚝', '통증'],
+        caregiverGuide: '온찜질·휴식을 돕고 이동 시 보행기 사용과 밀착 부축을 강화하며 보호자에게 통증 추이를 공유합니다.',
+        doctorGuide: '통증 강도가 3일 이상 악화되거나 관절이 붓고 열감이 있으면 간호사 보고 후 정형외과 진료를 연계합니다.',
+        emergencyGuide: '갑작스러운 외상 후 관절 변형이나 전혀 디딜 수 없는 극심한 통증이 생기면 119 이송을 고려합니다.'
+      },
+      {
+        id: 'osteoporosis', cat: '만성질환', name: '골다공증 (압박골절 위험)', severity: '주의',
+        desc: '뼈가 약해져 가벼운 엉덩방아나 기침만으로도 척추 압박골절이나 고관절 골절이 발생할 수 있습니다.',
+        signs: ['가벼운 충격·주저앉음 후 갑작스러운 허리·등 통증', '키가 줄거나 등이 굽어지며 자세 변경 시 신음', '보행 시 균형 불안정 및 낙상 두려움 증가'],
+        keywords: ['골다공증', '엉덩방아', '등 통증', '허리 삐끗', '주저앉'],
+        caregiverGuide: '미끄럼 방지 양말 착용 및 화장실 동행을 철저히 하고, 가벼운 충격이라도 보호자에게 반드시 알립니다.',
+        doctorGuide: '주저앉음 이후 허리·고관절 통증이 지속되면 엑스레이 확인을 위해 간호사·원장 보고 후 진료를 연계합니다.',
+        emergencyGuide: '낙상 후 다리 길이가 달라 보이거나 움직일 수 없는 고관절 통증 시 움직이지 말고 즉시 119에 신고합니다.'
+      },
+
+      // 인지·신경 (2)
+      {
+        id: 'dementia', cat: '인지·신경', name: '치매 (인지 저하·일몰증후군)', severity: '주의',
+        desc: '기억력·언어 능력 저하뿐 아니라 해 질 녘 불안·배회(일몰증후군), 식사 거부, 감정 기복 변화가 중요 지표입니다.',
+        signs: ['같은 질문 반복, 최근 일 망각, 단어 찾기 어려움 증가', '오후 늦게 불안·초조·집에 가겠다며 배회(일몰증후군)', '낯선 환경에서 공격성 또는 위축·말수 급감'],
+        keywords: ['치매', '기억', '깜빡', '배회', '집에 간다', '일몰', '불안', '말수'],
+        caregiverGuide: '부드러운 목소리로 안심시키고 익숙한 사진·음악으로 주의를 전환하며 보호자와 행동 패턴을 공유합니다.',
+        doctorGuide: '최근 30일 대비 인지 저하나 배회·수면장애가 뚜렷이 악화되면 간호사 보고 및 신경과 약물 점검을 연계합니다.',
+        emergencyGuide: '배회 중 실종 위험이 있거나 자·타해 위험이 큰 극심한 흥분 상태 시 즉시 기관장·경찰·119에 협조를 구합니다.'
+      },
+      {
+        id: 'delirium', cat: '인지·신경', name: '섬망 (급성 혼동·헛소리)', severity: '경고',
+        desc: '치매와 달리 수시간~수일 내 갑자기 나타나는 급성 의식 혼동으로, 탈수·요로감염·약물 부작용의 신호인 경우가 많습니다.',
+        signs: ['갑자기 시간·장소·사람을 못 알아보고 헛소리·환시 호소', '낮에는 축 처져 자고 밤에 극도로 초조·불면', '주의력 산만, 대화가 갑자기 횡설수설함'],
+        keywords: ['섬망', '헛소리', '혼동', '횡설수설', '환시', '밤에 안 자', '사람 못 알아'],
+        caregiverGuide: '조명을 은은하게 유지하고 허석범 요양보호사가 침착하게 현재 시간과 장소를 안내하며 보호자에게 즉시 알립니다.',
+        doctorGuide: '섬망은 감염·탈수 등 기저 원인이 있으므로 당일 반드시 원장·간호사 보고 및 의료진 평가를 받습니다.',
+        emergencyGuide: '고열, 호흡곤란, 의식 저하가 동반된 급성 혼동은 패혈증·뇌질환 가능성이 있어 즉시 119에 신고합니다.'
+      },
+
+      // 호흡기 (2)
+      {
+        id: 'pneumonia', cat: '호흡기', name: '노인성·흡인성 폐렴 전조', severity: '경고',
+        desc: '어르신 폐렴은 고열 없이 기력 저하, 식욕 부진, 가래 기침, 사레들림으로 시작하는 경우가 많아 조기 포착이 생명입니다.',
+        signs: ['식사·물 섭취 중 사레들림 반복 후 가래 섞인 기침', '미열(37.5℃↑) 또는 체온 저하와 함께 급격한 기력 저하', '숨소리가 거칠고 호흡수가 빨라짐(분당 22회↑)'],
+        keywords: ['폐렴', '가래', '기침', '사레', '숨소리', '미열', '기력 저하'],
+        caregiverGuide: '식사 시 상체를 90도 세우고 식후 30분간 앉아 있게 하며, 체온·호흡 변화를 보호자에게 알립니다.',
+        doctorGuide: '사레들림 후 기침·미열·가래가 1~2일 지속되면 즉시 원장·간호사 보고 및 내과 진료를 연계합니다.',
+        emergencyGuide: '입술이 파래지거나 숨을 헐떡임, 의식 처짐, 산소포화도 92% 미만 시 즉시 119에 신고합니다.'
+      },
+      {
+        id: 'copd', cat: '호흡기', name: 'COPD·만성 호흡기 질환', severity: '주의',
+        desc: '만성 기침·가래와 호흡곤란이 계절 변화나 미세먼지, 감기로 갑자기 악화될 수 있습니다.',
+        signs: ['평소보다 가래 양이 늘고 누렇거나 끈적하게 변함', '말할 때 숨이 차서 문장을 끊어 말함', '가슴에서 쌕쌕거리는 소리(천명음)'],
+        keywords: ['만성 기침', '쌕쌕', '숨이 차', '가래 색', '흡입기'],
+        caregiverGuide: '실내 환기·습도를 조절하고 입술 오므리기 호흡을 도우며 흡입기 사용 여부를 보호자와 확인합니다.',
+        doctorGuide: '가래 색 변화나 평소보다 심한 숨참이 24시간 이상 이어지면 간호사 보고 후 호흡기 진료를 연계합니다.',
+        emergencyGuide: '안정 시에도 심한 호흡곤란, 청색증, 의식 혼미가 나타나면 즉시 119에 신고합니다.'
+      },
+
+      // 소화기 (3)
+      {
+        id: 'dysphagia', cat: '소화기', name: '연하곤란 (삼킴장애)', severity: '경고',
+        desc: '음식이나 물을 삼키기 어려워 기도로 넘어가면 흡인성 폐렴과 영양실조·탈수로 직결됩니다.',
+        signs: ['죽이나 물 마실 때 잦은 사레들림·기침', '입안에 음식을 오래 물고 삼키지 못함', '식사 후 목소리가 젖은 듯 잠김, 최근 체중 감소'],
+        keywords: ['사레', '삼킴', '연하', '목에 걸', '입에 물고', '죽', '체중 감소'],
+        caregiverGuide: '점도증진제 활용, 소량씩 천천히 식사 제공, 식후 30분 좌위 유지를 실천하고 보호자에게 알립니다.',
+        doctorGuide: '사레들림이 주 3회 이상 반복되거나 체중이 1개월 내 1.5kg 이상 줄면 간호사 보고 및 연하 평가를 연계합니다.',
+        emergencyGuide: '음식이 기도를 막아 숨을 못 쉬거나 얼굴이 파래지면 즉시 하임리히법 시행 및 119에 신고합니다.'
+      },
+      {
+        id: 'constipation', cat: '소화기', name: '노인성 변비·장폐색 주의', severity: '주의',
+        desc: '수분·활동량 부족으로 3~4일 이상 배변이 없으면 복통, 식욕 부진, 심하면 장폐색이나 섬망을 유발합니다.',
+        signs: ['3~4일 이상 배변 없음 또는 토끼똥 같은 딱딱한 변', '배가 빵빵하고 가스·복통 호소, 식사 거부', '변을 보려다 과도한 힘주기로 어지러움'],
+        keywords: ['변비', '변을 못', '4일', '3일', '배가 빵빵', '복통', '대변'],
+        caregiverGuide: '따뜻한 물 섭취, 복부 시계방향 마사지, 가벼운 걷기를 돕고 배변 주기를 보호자와 공유합니다.',
+        doctorGuide: '4일 이상 무배변이거나 복부 팽만·식욕 저하가 동반되면 간호사 보고 후 완화제·진료를 연계합니다.',
+        emergencyGuide: '심한 복통, 구토, 변과 가스가 전혀 나오지 않으면 장폐색 의심으로 즉시 119·응급실 이송합니다.'
+      },
+      {
+        id: 'gi_bleed', cat: '소화기', name: '소화기 출혈·급성 위장염', severity: '경고',
+        desc: '진통제·항혈전제 복용이 많은 어르신은 위장 출혈이나 구토·설사로 인한 급격한 탈수에 매우 취약합니다.',
+        signs: ['짜장면 같은 검은 변(흑색변) 또는 선홍색 혈변', '반복적인 구토, 하루 3회 이상 물설사', '속쓰림, 명치 통증, 창백함 및 어지러움'],
+        keywords: ['검은 변', '혈변', '구토', '설사', '속쓰림', '토했'],
+        caregiverGuide: '변 색깔과 구토 횟수를 정확히 기록하고 수분 보충을 살피며 보호자에게 즉시 알립니다.',
+        doctorGuide: '구토·설사가 하루 이상 지속되거나 명치 통증이 심하면 당일 간호사 보고 및 내과 진료를 연계합니다.',
+        emergencyGuide: '피를 토하거나(토혈) 검은 변·혈변과 함께 어지러움·식은땀이 나면 즉시 119에 신고합니다.'
+      },
+
+      // 비뇨기 (2)
+      {
+        id: 'uti', cat: '비뇨기', name: '요로감염 (UTI)', severity: '경고',
+        desc: '어르신 요로감염은 배뇨통뿐 아니라 갑작스러운 섬망(헛소리), 낙상, 식욕 부진으로 나타나는 경우가 매우 많습니다.',
+        signs: ['소변이 탁하거나 악취가 남, 소변 볼 때 따갑다(배뇨통)', '화장실을 평소보다 자주 가거나 갑자기 실수(요실금 악화)', '미열(37.5℃↑), 아랫배 불편감, 야간 헛소리'],
+        keywords: ['소변', '탁하', '배뇨통', '따갑', '오줌', '악취', '요로감염', '화장실 자주'],
+        caregiverGuide: '수분 섭취를 격려하고 위생 관리를 철저히 하며 소변 양상과 체온을 보호자에게 즉시 공유합니다.',
+        doctorGuide: '배뇨통·탁한 소변·미열이 나타나면 당일 원장·간호사 보고 및 소변검사·항생제 진료를 연계합니다.',
+        emergencyGuide: '38.5℃ 이상 고열, 오한, 옆구리 통증, 의식 저하가 동반되면 신우신염·패혈증 의심으로 즉시 119에 신고합니다.'
+      },
+      {
+        id: 'urinary_retention', cat: '비뇨기', name: '요실금 악화·급성 요폐', severity: '주의',
+        desc: '소변이 마려운데 나오지 않는 급성 요폐는 극심한 고통과 신장 손상을 일으키므로 배뇨량 확인이 필수입니다.',
+        signs: ['6~8시간 이상 소변을 전혀 보지 못함', '아랫배가 단단하게 부풀어 오르고 극심한 불편감·초조', '평소 없던 잦은 소변 실수 및 야간 빈뇨 급증'],
+        keywords: ['소변 안 나', '요폐', '요실금', '아랫배', '오줌 못'],
+        caregiverGuide: '배뇨 시간표를 기록하고 화장실 이동을 미리 도우며 배뇨 곤란 여부를 보호자에게 알립니다.',
+        doctorGuide: '배뇨량이 눈에 띄게 줄거나 요실금이 갑자기 악화되면 간호사 보고 및 비뇨의학과 진료를 연계합니다.',
+        emergencyGuide: '소변이 전혀 나오지 않으면서 아랫배 통증·초조함이 심하면 즉시 응급실 도뇨 처치가 필요합니다.'
+      },
+
+      // 피부·근골격 (2)
+      {
+        id: 'pressure_ulcer', cat: '피부·근골격', name: '욕창 (1~4단계 피부 손상)', severity: '경고',
+        desc: '와상·거동 불편 어르신의 꼬리뼈(천골)·발뒤꿈치에 눌림이 지속되면 발적에서 시작해 빠르게 깊은 궤양으로 진행합니다.',
+        signs: ['꼬리뼈·엉덩이·발뒤꿈치 피부가 붉어지고 눌러도 하얗게 안 변함(1단계)', '물집·피부 벗겨짐·진물 또는 열감', '체위 변경 시 통증 호소 및 기저귀 습기 지속'],
+        keywords: ['욕창', '꼬리뼈', '천골', '발적', '붉어', '진물', '엉덩이 헐'],
+        caregiverGuide: '2시간마다 체위 변경을 시행하고 피부를 건조·청결히 유지하며 사진·상태를 보호자와 공유합니다.',
+        doctorGuide: '1단계 발적이 사라지지 않거나 물집·진물이 보이면 즉시 간호사 보고 및 욕창 드레싱·진료를 연계합니다.',
+        emergencyGuide: '상처에서 악취·고름이 나고 주변이 크게 붓거나 고열이 동반되면 감염 확산 위험으로 즉시 병원 이송합니다.'
+      },
+      {
+        id: 'shingles_skin', cat: '피부·근골격', name: '대상포진·피부감염·부종', severity: '주의',
+        desc: '면역력이 떨어진 어르신은 몸 한쪽 띠 모양의 물집과 심한 신경통(대상포진)이나 다리 부종·봉와직염에 주의해야 합니다.',
+        signs: ['몸 한쪽(허리·가슴·얼굴)에 띠 모양 붉은 반점·물집과 찌르는 통증', '팔다리 피부가 붉게 붓고 만지면 뜨거움(봉와직염)', '심한 가려움, 긁어서 생긴 상처 및 진물'],
+        keywords: ['물집', '대상포진', '발진', '두드러기', '가려움', '띠 모양', '피부 붓'],
+        caregiverGuide: '물집을 터뜨리지 않도록 보호하고 손톱을 짧게 관리하며 피부 변화를 보호자에게 알립니다.',
+        doctorGuide: '대상포진은 72시간 내 항바이러스제 투여가 중요하므로 물집·신경통 발견 당일 간호사 보고 및 진료를 연계합니다.',
+        emergencyGuide: '눈 주변·이마에 대상포진 물집이 생기거나 고열과 함께 피부 붓기가 빠르게 번지면 즉시 응급 진료합니다.'
+      },
+
+      // 응급 경고 징후 Red Flags (6)
+      {
+        id: 'stroke', cat: '응급 경고 징후', name: '뇌졸중 의심 (FAST 골든타임)', severity: '응급',
+        desc: '뇌혈관이 막히거나 터지는 초응급 상황으로, 발병 후 3~4.5시간 골든타임 내 병원 도착이 생명과 후유증을 결정합니다.',
+        signs: ['F(Face): 웃을 때 한쪽 입꼬리가 처지고 얼굴 비대칭', 'A(Arm): 양팔을 들었을 때 한쪽 팔·다리에 힘이 빠짐', 'S(Speech): 발음이 갑자기 어눌해지거나 말이 안 나옴', 'T(Time): 갑작스러운 심한 두통, 시야 이상, 중심 상실'],
+        keywords: ['뇌졸중', '입꼬리', '발음 어눌', '말이 어눌', '한쪽 팔', '힘이 빠', '마비', '처짐'],
+        caregiverGuide: '증상 시작 시각을 정확히 메모하고, 물·약·청심환 등 어떤 것도 절대 먹이지 않으며 보호자에게 즉시 알립니다.',
+        doctorGuide: '일시적으로 증상이 좋아져도(일과성 허혈발작) 큰 뇌졸중 전조이므로 반드시 즉시 응급실 평가가 필요합니다.',
+        emergencyGuide: 'FAST 징후 중 하나라도 나타나면 1분도 지체하지 말고 즉시 119에 신고하여 뇌졸중 센터로 이송합니다.'
+      },
+      {
+        id: 'fall', cat: '응급 경고 징후', name: '낙상 및 고관절·두부 손상', severity: '응급',
+        desc: '어르신 낙상은 겉으로 멀쩡해 보여도 고관절 골절이나 지연성 뇌출혈(경막하출혈)로 이어질 수 있어 면밀한 관찰이 필수입니다.',
+        signs: ['화장실·침대 이동 중 미끄러짐, 주저앉음, 휘청거림(준낙상)', '낙상 후 머리를 부딪힘, 구토, 졸림, 의식 변화', '엉덩이·고관절 통증으로 일어나거나 걷기 어려움'],
+        keywords: ['낙상', '넘어', '휘청', '주저앉', '머리 부딪', '미끄러', '준낙상'],
+        caregiverGuide: '억지로 일으켜 세우지 말고 통증·출혈 부위를 먼저 확인한 뒤 원장·간호사 및 보호자에게 즉시 보고합니다.',
+        doctorGuide: '외상이 없어 보여도 항응고제 복용 중이거나 머리를 부딪혔다면 당일 의료진 진료를 반드시 연계합니다.',
+        emergencyGuide: '머리 타격 후 구토·의식 저하, 심한 출혈, 고관절·척추 극심한 통증 시 움직이지 말고 즉시 119에 신고합니다.'
+      },
+      {
+        id: 'chest_pain', cat: '응급 경고 징후', name: '급성 흉통 (심근경색 의심)', severity: '응급',
+        desc: '가슴이 답답하거나 조이는 통증은 심근경색·협심증의 핵심 경고이며, 어르신은 명치 답답함이나 식은땀으로만 나타날 수 있습니다.',
+        signs: ['가슴 중앙이 쥐어짜듯 아프거나 짓누르는 압박감', '통증이 왼쪽 어깨·팔·턱·등으로 퍼짐', '식은땀, 구역질, 갑작스러운 숨참 동반'],
+        keywords: ['가슴이 답답', '흉통', '가슴 통증', '쥐어짜', '짓누르', '명치 통증'],
+        caregiverGuide: '즉시 하던 일을 멈추고 편안히 앉거나 눕게 하며 옷깃을 느슨하게 풀고 보호자에게 알립니다.',
+        doctorGuide: '휴식 후 가라앉은 짧은 흉통이라도 협심증 가능성이 높으므로 당일 간호사 보고 및 심장 검진을 연계합니다.',
+        emergencyGuide: '가슴 통증·압박감이 5분 이상 지속되거나 식은땀·호흡곤란이 동반되면 즉시 119에 신고합니다.'
+      },
+      {
+        id: 'dyspnea', cat: '응급 경고 징후', name: '급성 호흡곤란', severity: '응급',
+        desc: '폐렴, 심부전 악화, 기도 폐쇄, 폐색전증 등으로 산소 공급이 부족해지는 위급 상황입니다.',
+        signs: ['갑자기 숨이 가쁘고 어깨를 들썩이며 헐떡임', '입술·손톱 끝이 파랗게 변함(청색증)', '숨이 차서 말을 이어가지 못하고 극심한 불안 호소'],
+        keywords: ['숨이 차', '호흡곤란', '숨을 못', '헐떡', '입술 파랗', '산소'],
+        caregiverGuide: '상체를 45~90도 세워 호흡을 편하게 돕고 주변 공기를 환기하며 원장·간호사·보호자에게 즉시 알립니다.',
+        doctorGuide: '평소보다 호흡수가 빨라지거나 경미한 숨참이 새로 시작되면 당일 간호사 평가 및 진료를 연계합니다.',
+        emergencyGuide: '안정 시에도 숨을 헐떡이거나 청색증·의식 혼미가 보이면 즉시 119에 신고합니다.'
+      },
+      {
+        id: 'dehydration', cat: '응급 경고 징후', name: '중증 탈수 (수분·전해질 불균형)', severity: '경고',
+        desc: '어르신은 갈증 감각이 둔해져 물 섭취가 조금만 줄어도 쉽게 탈수에 빠져 섬망, 저혈압, 신장 기능 저하가 옵니다.',
+        signs: ['하루 수분 섭취 500mL 미만 지속, 입술·혀가 바짝 마름', '소변량이 급감하고 색이 진한 갈색으로 변함', '기립 시 어지러움, 축 처짐, 피부 탄력 저하'],
+        keywords: ['탈수', '물 거부', '물 안 드', '입이 마르', '소변 진하', '축 처짐'],
+        caregiverGuide: '조금씩 자주 물·이온음료·국물 섭취를 돕고 일일 수분 섭취량을 기록해 보호자에게 알립니다.',
+        doctorGuide: '물 거부가 2일 이상 지속되거나 소변량 급감·어지러움이 보이면 간호사 보고 및 수액 치료를 연계합니다.',
+        emergencyGuide: '물을 전혀 못 삼키고 의식이 처지거나 혈압이 급격히 떨어지면 즉시 119·응급실 이송합니다.'
+      },
+      {
+        id: 'sepsis', cat: '응급 경고 징후', name: '패혈증 및 급성 감염 징후', severity: '응급',
+        desc: '폐렴·요로감염·욕창 감염이 전신으로 퍼지는 위급 상태로, 조기 인지가 생존율을 좌우합니다.',
+        signs: ['38℃ 이상 고열 또는 반대로 36℃ 미만 저체온과 심한 오한', '갑작스러운 의식 처짐·혼동, 말에 반응이 느려짐', '빠른 맥박(90↑), 빠른 호흡(22↑), 손발 차가워짐'],
+        keywords: ['고열', '38도', '오한', '패혈증', '의식 처짐', '손발 차갑', '감염'],
+        caregiverGuide: '체온·맥박·호흡·의식 수준을 즉시 확인해 기록하고 원장·간호사 및 보호자에게 긴급 연락합니다.',
+        doctorGuide: '37.8℃ 이상 발열이 해열 후에도 반복되거나 기력이 급격히 떨어지면 당일 반드시 의료진 진료를 받습니다.',
+        emergencyGuide: '고열·오한과 함께 의식 혼미, 빠른 호흡, 혈압 저하가 동반되면 즉시 119에 신고합니다.'
+      }
+    ];
+
+    // =========================================================================
+    // 2. 15 ESSENTIAL ELDERLY METRICS DEFINITIONS
+    // =========================================================================
+    const METRIC_META = [
+      { key: 'bp', cat: '활력징후·신체', name: '혈압 (수축기)', unit: 'mmHg', baseMin: 115, baseMax: 138, desc: '수축기 혈압 30일 추이 (개인 안정 범위: 115~138 mmHg)' },
+      { key: 'sugar', cat: '활력징후·신체', name: '혈당 (식후/공복)', unit: 'mg/dL', baseMin: 90, baseMax: 155, desc: '혈당 30일 추이 (70 미만 저혈당 · 200 이상 고혈당 주의)' },
+      { key: 'hr', cat: '활력징후·신체', name: '심박수', unit: 'bpm', baseMin: 60, baseMax: 90, desc: '안정 시 심박수 30일 추이 (개인 안정 범위: 60~90 bpm)' },
+      { key: 'temp', cat: '활력징후·신체', name: '체온', unit: '℃', baseMin: 36.1, baseMax: 37.2, desc: '체온 30일 추이 (37.5℃ 이상 미열 · 감염 전조 주의)' },
+      { key: 'weight', cat: '활력징후·신체', name: '체중 변화', unit: 'kg', baseMin: 47.0, baseMax: 51.0, desc: '30일 체중 추이 (1개월 1.5kg 이상 급감 시 영양·질환 점검)' },
+      { key: 'sleep', cat: '생활·섭취·배설', name: '수면 시간·질', unit: '시간', baseMin: 6.0, baseMax: 8.5, desc: '야간 숙면 시간 30일 추이 (5시간 미만 지속 시 섬망·피로 주의)' },
+      { key: 'meal', cat: '생활·섭취·배설', name: '식욕 및 식사량', unit: '%', baseMin: 75, baseMax: 100, desc: '1일 평균 식사 섭취율 (개인 기준선 대비 -20%p 이상 급감 주의)' },
+      { key: 'water', cat: '생활·섭취·배설', name: '수분 섭취량', unit: 'mL', baseMin: 900, baseMax: 1400, desc: '1일 수분 섭취량 (700mL 미만 지속 시 탈수·요로감염 위험)' },
+      { key: 'meds', cat: '생활·섭취·배설', name: '복약 순응도', unit: '%', baseMin: 90, baseMax: 100, desc: '처방약 정시 복용률 (90% 미만 시 혈압·혈당 변동 위험)' },
+      { key: 'bowel', cat: '생활·섭취·배설', name: '대소변 패턴 점수', unit: '점', baseMin: 75, baseMax: 100, desc: '배변 규칙성·배뇨 이상 종합 점수 (70점 미만 시 변비·UTI 점검)' },
+      { key: 'mood', cat: '인지·정서·안전', name: '기분·정서 상태', unit: '점', baseMin: 70, baseMax: 100, desc: '정서 안정·표정·참여도 점수 (65점 미만 시 우울·불안 주의)' },
+      { key: 'speech', cat: '인지·정서·안전', name: '발음·기억력 지수', unit: '점', baseMin: 72, baseMax: 100, desc: '음성 발음 명료도 및 대화 기억력 30일 추이' },
+      { key: 'activity', cat: '인지·정서·안전', name: '활동량·이동성', unit: '점', baseMin: 68, baseMax: 100, desc: '보행·프로그램 참여·신체 활동성 30일 추이' },
+      { key: 'pain', cat: '인지·정서·안전', name: '통증 강도 (NRS)', unit: '점', baseMin: 0, baseMax: 3, desc: '통증 호소 강도 (0~10점, 4점 이상 지속 시 통증 관리 필요)', invertHighBad: true },
+      { key: 'falls', cat: '인지·정서·안전', name: '낙상·준낙상 이력', unit: '회', baseMin: 0, baseMax: 0, desc: '최근 30일 낙상 및 휘청거림(준낙상) 발생 횟수', invertHighBad: true }
+    ];
+
+    // Helper to build realistic 30-day arrays
+    function makeSeries(base, noise, tailChanges) {
+      const arr = [];
+      for (let i = 0; i < 30; i++) {
+        const wave = Math.sin(i * 0.55) * noise + ((i % 3) - 1) * (noise * 0.35);
+        arr.push(Number((base + wave).toFixed(1)));
+      }
+      if (tailChanges) {
+        tailChanges.forEach((val, idx) => {
+          arr[30 - tailChanges.length + idx] = val;
+        });
+      }
+      return arr;
+    }
+
+    // =========================================================================
+    // 3. THREE REALISTIC GYEONGSAN SENIOR PROFILES
+    // =========================================================================
+    const SENIORS = [
+      {
+        id: 'kim',
+        name: '김순자 어르신',
+        short: '김순자 (84·여)',
+        avatar: '김',
+        grade: '장기요양 3등급',
+        guardian: '김민수 보호자님 (아들)',
+        conditions: '고혈압 · 제2형 당뇨 · 경도인지장애 · 골다공증',
+        riskLevel: '주의 경보',
+        riskColor: 'bg-orange-100 text-orange-800 border border-orange-300',
+        trendNote: '최근 4일간 식사량·수분 급감, 야간 섬망 의심 및 배뇨통(요로감염·탈수 주의)',
+        pinnedDiseases: ['uti', 'dehydration', 'delirium', 'diabetes'],
+        elderSummary: '김순자 어르신, 지난 30일 동안 대체로 건강하게 잘 지내셨지만 최근 4일 동안 물을 평소보다 적게 드시고 밤잠을 조금 설치셨네요. 오늘부터 허석범 선생님이랑 따뜻한 물 한 컵씩 자주 마시고, 화장실 가실 때 불편한 곳은 바로 말씀해 주세요!',
+        caregiverSummary: [
+          '🔴 수분 섭취량 급감: 30일 평균 1,080mL → 최근 4일 평균 560mL (-48%)로 탈수 위험 높음',
+          '🟠 식사 섭취율 저하: 30일 평균 88% → 최근 4일 52~60%로 감소, 미열(37.7℃) 및 배뇨통 동반',
+          '🟡 야간 수면·인지 변화: 수면 4.2시간으로 감소, 저녁 시간 일시적 혼동(섬망 전조) 관찰',
+          '✅ 향후 48시간 조치: 허석범 요양보호사 수분 2시간 간격 권유 · 간호사 소변검사 및 진료 연계 필요'
+        ],
+        metrics: {
+          bp: makeSeries(128, 4, [132, 136, 138, 135]),
+          sugar: makeSeries(126, 10, [118, 110, 96, 88]),
+          hr: makeSeries(74, 3, [78, 82, 86, 88]),
+          temp: makeSeries(36.5, 0.15, [36.9, 37.3, 37.6, 37.7]),
+          weight: makeSeries(49.2, 0.2, [49.0, 48.8, 48.5, 48.3]),
+          sleep: makeSeries(7.1, 0.4, [5.8, 5.1, 4.5, 4.2]),
+          meal: makeSeries(88, 4, [70, 62, 55, 52]),
+          water: makeSeries(1080, 70, [750, 620, 560, 520]),
+          meds: makeSeries(98, 2, [100, 100, 95, 100]),
+          bowel: makeSeries(88, 4, [76, 68, 60, 55]),
+          mood: makeSeries(82, 4, [72, 66, 62, 60]),
+          speech: makeSeries(84, 3, [80, 74, 68, 66]),
+          activity: makeSeries(78, 4, [70, 64, 58, 55]),
+          pain: makeSeries(1.5, 0.4, [2, 3, 3.5, 4]),
+          falls: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+        }
+      },
+      {
+        id: 'park',
+        name: '박영호 어르신',
+        short: '박영호 (79·남)',
+        avatar: '박',
+        grade: '장기요양 4등급',
+        guardian: '박지영 보호자님 (딸)',
+        conditions: '심방세동(심장질환) · 퇴행성 관절염 · 고혈압',
+        riskLevel: '낙상·혈압 주의',
+        riskColor: 'bg-amber-100 text-amber-800 border border-amber-300',
+        trendNote: '혈압 변동폭 확대(최고 158), 무릎 통증 증가, 준낙상 2회 발생 및 활동량 저하',
+        pinnedDiseases: ['heart', 'hypertension', 'arthritis', 'fall'],
+        elderSummary: '박영호 어르신, 요즘 무릎이 조금 시큰거리고 일어나실 때 휘청하신 적이 있으셨네요. 급하게 움직이지 마시고 화장실 가실 때는 꼭 허석범 선생님을 불러주세요. 천천히 함께 걸으면서 혈압도 편안하게 관리해 드릴게요!',
+        caregiverSummary: [
+          '🔴 낙상 위험 상승: 최근 10일간 화장실 이동 중 휘청거림(준낙상) 2회 발생 · 밀착 동행 필수',
+          '🟠 혈압 변동폭 확대: 30일 평균 132mmHg → 최근 152~158mmHg로 상승 및 심박수 불규칙 관찰',
+          '🟡 무릎 통증·활동량 저하: 통증 강도 2점 → 5.5점 상승, 활동량 80점 → 54점으로 하락',
+          '✅ 향후 48시간 조치: 보행기 점검·미끄럼방지 양말 확인, 간호사 혈압·심방세동 약물 점검 연계'
+        ],
+        metrics: {
+          bp: makeSeries(132, 5, [146, 152, 158, 154]),
+          sugar: makeSeries(108, 6, [110, 112, 108, 111]),
+          hr: makeSeries(76, 5, [86, 94, 92, 95]),
+          temp: makeSeries(36.4, 0.15, [36.5, 36.4, 36.6, 36.5]),
+          weight: makeSeries(64.5, 0.3, [64.8, 65.0, 65.2, 65.3]),
+          sleep: makeSeries(6.8, 0.4, [6.2, 5.8, 5.5, 5.6]),
+          meal: makeSeries(90, 4, [85, 84, 80, 82]),
+          water: makeSeries(1120, 60, [1050, 1000, 980, 1020]),
+          meds: makeSeries(96, 3, [95, 90, 95, 100]),
+          bowel: makeSeries(86, 4, [85, 84, 82, 85]),
+          mood: makeSeries(80, 4, [72, 68, 66, 65]),
+          speech: makeSeries(88, 2, [88, 87, 86, 87]),
+          activity: makeSeries(80, 4, [66, 60, 56, 54]),
+          pain: makeSeries(2.0, 0.5, [4, 4.5, 5, 5.5]),
+          falls: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0]
+        }
+      },
+      {
+        id: 'lee',
+        name: '이옥분 어르신',
+        short: '이옥분 (88·여)',
+        avatar: '이',
+        grade: '장기요양 2등급',
+        guardian: '이준호 보호자님 (아들)',
+        conditions: '알츠하이머 치매 · 연하곤란(삼킴장애) · 욕창 고위험',
+        riskLevel: '집중 관찰',
+        riskColor: 'bg-red-100 text-red-800 border border-red-300',
+        trendNote: '사레들림 빈도 증가, 30일 체중 1.8kg 감소, 미열(37.5℃) 및 천골 부위 발적 관찰',
+        pinnedDiseases: ['dysphagia', 'pneumonia', 'pressure_ulcer', 'dementia'],
+        elderSummary: '이옥분 어르신, 요즘 식사하실 때 목에 조금 걸리시는 것 같아 걱정이네요. 허석범 선생님이 부드럽고 따뜻한 죽으로 천천히 도와드릴게요. 누워 계실 때도 2시간마다 편안하게 자세를 바꿔드리니 안심하세요!',
+        caregiverSummary: [
+          '🔴 연하곤란·폐렴 전조: 최근 1주간 사레들림 4회 발생, 식사량 60% 하락 및 미열 37.5℃ 동반',
+          '🟠 체중 1.8kg 감소: 30일 전 46.8kg → 현재 45.0kg (영양 불균형·탈수 동시 점검 필요)',
+          '🟠 욕창 1단계 발적: 천골 부위 발적 확인 → 2시간 체위변경 및 에어매트리스 압력 점검 필수',
+          '✅ 향후 48시간 조치: 점도증진제 적용, 간호사 흉부 청진·욕창 드레싱 연계 및 보호자 면담 권장'
+        ],
+        metrics: {
+          bp: makeSeries(120, 4, [118, 116, 115, 116]),
+          sugar: makeSeries(102, 5, [98, 96, 94, 95]),
+          hr: makeSeries(78, 3, [82, 84, 86, 85]),
+          temp: makeSeries(36.6, 0.15, [37.0, 37.2, 37.4, 37.5]),
+          weight: makeSeries(46.8, 0.1, [45.8, 45.5, 45.2, 45.0]),
+          sleep: makeSeries(6.5, 0.5, [6.0, 5.8, 5.6, 5.5]),
+          meal: makeSeries(82, 4, [68, 65, 62, 60]),
+          water: makeSeries(920, 60, [760, 700, 680, 650]),
+          meds: makeSeries(95, 3, [95, 95, 90, 95]),
+          bowel: makeSeries(80, 4, [75, 72, 70, 70]),
+          mood: makeSeries(74, 4, [68, 66, 64, 63]),
+          speech: makeSeries(70, 3, [68, 66, 65, 64]),
+          activity: makeSeries(64, 4, [58, 56, 54, 52]),
+          pain: makeSeries(1.8, 0.4, [2.5, 3, 3, 3.5]),
+          falls: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 4. 6 ONE-TAP VOICE SCENARIOS
+    // =========================================================================
+    const VOICE_SCENARIOS = [
+      {
+        badge: '🚨 응급 119', badgeCls: 'bg-red-100 text-red-700',
+        title: '뇌졸중 의심 응급 (FAST)',
+        text: '어르신 방금 점심 드시다가 갑자기 발음이 어눌해지고 오른쪽 팔에 힘이 빠지면서 입꼬리가 한쪽으로 처지셨어요!'
+      },
+      {
+        badge: '⚠️ 경보', badgeCls: 'bg-orange-100 text-orange-700',
+        title: '탈수·요로감염·섬망 의심',
+        text: '김순자 할매 오늘 소변이 탁하고 따갑다 하시고 물도 거부하시네예. 체온 37.8도 미열에 저녁엔 헛소리도 하십니다.'
+      },
+      {
+        badge: '⚠️ 경보', badgeCls: 'bg-orange-100 text-orange-700',
+        title: '저혈당·준낙상 위험',
+        text: '어르신 식은땀 흘리면서 어지럽다 하셔서 혈당 재보니 64 나왔어요. 화장실 가시다가 문턱에서 휘청거려 바로 부축했습니다.'
+      },
+      {
+        badge: '⚠️ 경보', badgeCls: 'bg-orange-100 text-orange-700',
+        title: '연하곤란·폐렴 전조',
+        text: '이옥분 어르신 죽 드시다 사레가 세 번이나 걸리시고 가래 섞인 기침을 계속 하십니다. 숨도 조금 차 보여요.'
+      },
+      {
+        badge: '🟡 주의', badgeCls: 'bg-amber-100 text-amber-800',
+        title: '관절통·수면장애·우울',
+        text: '박영호 어르신 무릎이 시큰거려서 밤잠을 설치셨다네요. 오늘 식욕도 없고 말수도 줄어서 우울해 보이십니다.'
+      },
+      {
+        badge: '🟢 정상', badgeCls: 'bg-emerald-100 text-emerald-700',
+        title: '양호한 일상 돌봄',
+        text: '어르신 오늘 식사 전량 섭취하시고 물도 1200ml 잘 드셨어요. 혈압 124/78 정상이고 약도 다 드시고 미술 활동 즐겁게 참여하셨습니다.'
+      }
+    ];
+
+    // =========================================================================
+    // 5. APP STATE (Saved Forms, Alerts, KakaoTalk Messages)
+    // =========================================================================
+    let currentSeniorIdx = 0;
+    let currentTab = 'voice';
+    let selectedMetricKey = 'meal';
+    let metricCatFilter = '전체';
+    let diseaseCatFilter = '전체';
+    let lastAnalysis = null;
+    let isRecording = false;
+    let recTimer = null;
+    let recSeconds = 15;
+    let recognition = null;
+
+    let savedForms = [
+      {
+        id: 'f1', date: '2026-12-03 14:20', seniorId: 'kim', seniorName: '김순자 어르신',
+        tags: '수분 섭취 저하(520mL) · 미열(37.7℃) · 배뇨통',
+        body: '[상태변화기록] 점심 식사 52% 섭취 및 수분 섭취 저하(520mL) 지속. 배뇨 시 따가움 호소 및 체온 37.7℃ 측정되어 원장·간호사에게 즉시 보고함. 따뜻한 수분 보충 권유 및 안정 휴식 지원함.\n[작성자] 허석범 요양보호사'
+      },
+      {
+        id: 'f2', date: '2026-12-03 11:10', seniorId: 'park', seniorName: '박영호 어르신',
+        tags: '혈압 154mmHg · 무릎 통증 · 보행 밀착 지원',
+        body: '[상태변화기록] 오전 혈압 154/92mmHg 측정되어 15분 안정 후 재측정 실시. 무릎 시큰거림 호소하여 온찜질 지원 및 화장실 이동 시 보행기 밀착 동행함.\n[작성자] 허석범 요양보호사'
+      }
+    ];
+    let selectedFormId = 'f1';
+
+    let alertsLog = [
+      {
+        id: 'a1', time: '14:22', seniorName: '김순자 어르신', severity: '경고',
+        title: '요로감염·탈수 전조 (30일 기준선 대비 수분 -48%)',
+        desc: '허석범 요양보호사 확인 · 원장/간호사 알림 연계 완료 (소변검사 권장)',
+        resolved: false
+      },
+      {
+        id: 'a2', time: '11:15', seniorName: '박영호 어르신', severity: '주의',
+        title: '혈압 상승(154mmHg) 및 최근 10일 준낙상 2회 누적',
+        desc: '허석범 요양보호사 확인 · 보행 밀착 지원 및 간호사 혈압 추적 중',
+        resolved: false
+      }
+    ];
+
+    let kakaoMessages = [
+      {
+        from: 'center', time: '어제 17:20', seniorId: 'kim',
+        text: '안녕하세요, 김민수 보호자님! 김순자 어머님 오늘 미술 프로그램에 밝게 참여하셨습니다. 다만 평소보다 물을 조금 덜 드셔서 내일도 수분 섭취를 꼼꼼히 챙겨드리겠습니다.\n— 경산 온마을 주간보호센터 · 담당 요양보호사 허석범 드림'
+      },
+      {
+        from: 'guardian', time: '어제 17:35', seniorId: 'kim',
+        text: '허석범 선생님, 어머니 잘 챙겨주셔서 항상 감사합니다! 집에서도 따뜻한 물 자주 드리겠습니다.'
+      },
+      {
+        from: 'center', time: '오늘 11:30', seniorId: 'park',
+        text: '안녕하세요, 박지영 보호자님! 박영호 아버님 오늘 무릎이 조금 시큰거려 온찜질과 휴식을 도와드렸습니다. 이동 시 제가 밀착 부축하고 있으니 안심하세요.\n— 경산 온마을 주간보호센터 · 담당 요양보호사 허석범 드림'
+      }
+    ];
+
+    // =========================================================================
+    // 6. INITIALIZATION & NAVIGATION
+    // =========================================================================
+    const NAV_ITEMS = [
+      { id: 'voice', label: '음성 돌봄', short: '음성', icon: '🎙️' },
+      { id: 'analysis', label: '30일 정밀 분석', short: '30일분석', icon: '📊' },
+      { id: 'encyclopedia', label: '질환·징후 도감', short: '질환도감', icon: '🩺' },
+      { id: 'forms', label: '공단 서류함', short: '서류함', icon: '📄' },
+      { id: 'alerts', label: '소통·알림 센터', short: '알림·카톡', icon: '💬' }
+    ];
+
+    function init() {
+      renderNavButtons();
+      renderSeniorSwitcher();
+      renderScenarioGrid();
+      renderMetricFilters();
+      renderDiseaseFilters();
+      selectSenior(0);
+      switchTab('voice');
+      renderFormsTab();
+      renderAlertsTab();
+    }
+
+    function renderNavButtons() {
+      NAV_ITEMS.forEach(item => {
+        document.getElementById(`side-${item.id}`).innerHTML = `<span class="text-base">${item.icon}</span><span>${item.label}</span>`;
+        document.getElementById(`mob-${item.id}`).innerHTML = `<span class="text-lg leading-none mb-0.5">${item.icon}</span><span>${item.short}</span>`;
+      });
+    }
+
+    function switchTab(tabId) {
+      currentTab = tabId;
+      NAV_ITEMS.forEach(item => {
+        const panel = document.getElementById(`tab-${item.id}`);
+        if (panel) panel.classList.toggle('hidden', item.id !== tabId);
+
+        const sideBtn = document.getElementById(`side-${item.id}`);
+        const mobBtn = document.getElementById(`mob-${item.id}`);
+        if (item.id === tabId) {
+          sideBtn.className = 'nav-side-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-extrabold bg-[#14284B] text-white shadow-sm transition';
+          mobBtn.className = 'nav-mob-btn flex flex-col items-center py-1 rounded-xl text-[11px] font-extrabold text-[#14284B] bg-blue-50';
+        } else {
+          sideBtn.className = 'nav-side-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition';
+          mobBtn.className = 'nav-mob-btn flex flex-col items-center py-1 rounded-xl text-[11px] font-semibold text-slate-400';
+        }
+      });
+      if (tabId === 'analysis') renderAnalysisTab();
+      if (tabId === 'encyclopedia') renderDiseaseGrid();
+      if (tabId === 'forms') renderFormsTab();
+      if (tabId === 'alerts') renderAlertsTab();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderSeniorSwitcher() {
+      document.getElementById('seniorSwitcher').innerHTML = SENIORS.map((s, idx) => `
+        <button onclick="selectSenior(${idx})" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition border ${
+          idx === currentSeniorIdx
+            ? 'bg-white text-[#14284B] border-white shadow'
+            : 'bg-white/10 text-slate-200 border-white/20 hover:bg-white/20'
+        }">
+          ${s.short}
+        </button>
+      `).join('');
+    }
+
+    function selectSenior(idx) {
+      currentSeniorIdx = idx;
+      const s = SENIORS[idx];
+      renderSeniorSwitcher();
+
+      document.getElementById('ctxAvatar').textContent = s.avatar;
+      document.getElementById('ctxName').textContent = s.name;
+      document.getElementById('ctxGrade').textContent = s.grade;
+      document.getElementById('ctxRiskBadge').textContent = s.riskLevel;
+      document.getElementById('ctxRiskBadge').className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${s.riskColor}`;
+      document.getElementById('ctxConditions').textContent = `기저질환: ${s.conditions} · 보호자: ${s.guardian}`;
+      document.getElementById('ctxTrendNote').textContent = `30일 주요 변화: ${s.trendNote}`;
+
+      document.getElementById('sideSeniorName').textContent = `${s.name} (${s.grade})`;
+      document.getElementById('sideSeniorRisk').textContent = `상태: ${s.riskLevel}`;
+      document.getElementById('sideSeniorRisk').className = `text-xs font-bold mt-1 ${s.riskLevel.includes('집중') ? 'text-red-600' : 'text-orange-600'}`;
+
+      if (currentTab === 'analysis') renderAnalysisTab();
+      if (currentTab === 'encyclopedia') renderDiseaseGrid();
+      if (currentTab === 'alerts') renderAlertsTab();
+    }
+
+    // =========================================================================
+    // 7. ACCESSIBILITY: LARGE TEXT & BROWSER TTS (ko-KR)
+    // =========================================================================
+    function toggleLargeText() {
+      document.body.classList.toggle('large-text');
+      const on = document.body.classList.contains('large-text');
+      const badge = document.getElementById('largeTextState');
+      badge.textContent = on ? 'ON' : 'OFF';
+      badge.className = on
+        ? 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400 text-slate-900'
+        : 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300';
+      showToast(on ? '큰 글씨 모드가 켜졌습니다 (50·60대·어르신 맞춤).' : '기본 글씨 크기로 전환되었습니다.');
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('이 브라우저는 음성 안내(TTS)를 지원하지 않습니다.');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'ko-KR';
+      utter.rate = 0.96;
+      window.speechSynthesis.speak(utter);
+      showToast('🔊 음성 안내를 재생합니다.');
+    }
+
+    function speakBriefing() {
+      const s = SENIORS[currentSeniorIdx];
+      speakText(`안녕하세요, 허석범 요양보호사님. 현재 선택된 ${s.name}의 상태는 ${s.riskLevel}입니다. ${s.trendNote}`);
+    }
+
+    function speakCaregiverSummary() {
+      const s = SENIORS[currentSeniorIdx];
+      speakText(`허석범 요양보호사님을 위한 ${s.name} 30일 핵심 요약입니다. ` + s.caregiverSummary.join('. '));
+    }
+
+    // =========================================================================
+    // 8. TAB 1: VOICE RECORDING, 6 SCENARIOS & REAL-TIME NLP ANALYZER
+    // =========================================================================
+    function renderScenarioGrid() {
+      document.getElementById('scenarioGrid').innerHTML = VOICE_SCENARIOS.map((sc, idx) => `
+        <button onclick="runScenario(${idx})" class="text-left p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 transition">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full ${sc.badgeCls}">${sc.badge}</span>
+            <span class="text-xs font-extrabold text-[#14284B] truncate">${sc.title}</span>
+          </div>
+          <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">“${sc.text}”</p>
+        </button>
+      `).join('');
+    }
+
+    function toggleRecording() {
+      if (!isRecording) startRecording();
+      else stopRecording();
+    }
+
+    function startRecording() {
+      isRecording = true;
+      recSeconds = 15;
+      document.getElementById('recCountdown').textContent = '00:15';
+      const btn = document.getElementById('micBtn');
+      btn.classList.add('rec-pulse', 'bg-red-600');
+      btn.classList.remove('bg-orange-500');
+      document.getElementById('micSvg').classList.add('hidden');
+      document.getElementById('waveBox').classList.remove('hidden');
+      document.getElementById('micTitle').textContent = '15초 음성 보고 듣는 중...';
+      document.getElementById('micSub').textContent = '말씀을 마치면 버튼을 다시 눌러주세요';
+
+      recTimer = setInterval(() => {
+        recSeconds--;
+        document.getElementById('recCountdown').textContent = `00:${String(Math.max(0, recSeconds)).padStart(2, '0')}`;
+        if (recSeconds <= 0) {
+          stopRecording();
+          runScenario(1);
+        }
+      }, 1000);
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) {
+        try {
+          recognition = new SR();
+          recognition.lang = 'ko-KR';
+          recognition.interimResults = false;
+          recognition.onresult = (e) => {
+            const spoken = e.results[0][0].transcript;
+            stopRecording();
+            document.getElementById('customSymptomInput').value = spoken;
+            analyzeReportText(spoken);
+          };
+          recognition.onerror = () => {
+            stopRecording();
+            runScenario(1);
+          };
+          recognition.start();
+        } catch (err) {
+          setTimeout(() => { if (isRecording) { stopRecording(); runScenario(1); } }, 2000);
+        }
+      } else {
+        setTimeout(() => { if (isRecording) { stopRecording(); runScenario(1); } }, 1800);
+      }
+    }
+
+    function stopRecording() {
+      isRecording = false;
+      clearInterval(recTimer);
+      if (recognition) { try { recognition.stop(); } catch (e) {} }
+      const btn = document.getElementById('micBtn');
+      btn.classList.remove('rec-pulse', 'bg-red-600');
+      btn.classList.add('bg-orange-500');
+      document.getElementById('micSvg').classList.remove('hidden');
+      document.getElementById('waveBox').classList.add('hidden');
+      document.getElementById('micTitle').textContent = '눌러서 15초 말씀하세요';
+      document.getElementById('micSub').textContent = '경북 사투리·구어체로 편하게 말씀하시면 AI가 22종 질환·응급 징후를 감지하고 공단 서식을 자동 완성합니다.';
+    }
+
+    function runScenario(idx) {
+      const sc = VOICE_SCENARIOS[idx];
+      document.getElementById('customSymptomInput').value = sc.text;
+      analyzeReportText(sc.text);
+    }
+
+    function analyzeCustomInput() {
+      const val = document.getElementById('customSymptomInput').value.trim();
+      if (!val) {
+        showToast('분석할 증상이나 돌봄 내용을 입력해 주세요.');
+        return;
+      }
+      analyzeReportText(val);
+    }
+
+    function setProgressStep(step) {
+      [1, 2, 3].forEach(n => {
+        const el = document.getElementById(`progStep${n}`);
+        if (n < step) {
+          el.className = 'flex items-center gap-2.5 p-2.5 rounded-xl bg-teal-600 text-white transition';
+        } else if (n === step) {
+          el.className = 'flex items-center gap-2.5 p-2.5 rounded-xl bg-[#14284B] text-white shadow transition';
+        } else {
+          el.className = 'flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-100 text-slate-500 transition';
+        }
+      });
+    }
+
+    function analyzeReportText(rawText) {
+      const senior = SENIORS[currentSeniorIdx];
+      // 1. Match diseases via keyword NLP
+      const matched = DISEASES.filter(d => d.keywords.some(kw => rawText.includes(kw)));
+
+      // Determine overall severity
+      let overall = '정상';
+      if (matched.some(d => d.severity === '응급')) overall = '응급 119';
+      else if (matched.some(d => d.severity === '경고')) overall = '즉시 간호사·원장 보고';
+      else if (matched.some(d => d.severity === '주의')) overall = '주의 관찰';
+
+      // 2. Extract structured vitals & daily pattern updates
+      const updates = {};
+      const tags = [];
+
+      const bpMatch = rawText.match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
+      if (bpMatch) {
+        updates.bp = Number(bpMatch[1]);
+        tags.push({ label: '혈압', val: `${bpMatch[1]}/${bpMatch[2]} mmHg`, warn: Number(bpMatch[1]) >= 150 });
+      }
+      const tempMatch = rawText.match(/(3[5-9]\.\d|40\.\d)/);
+      if (tempMatch) {
+        updates.temp = Number(tempMatch[1]);
+        tags.push({ label: '체온', val: `${tempMatch[1]} ℃`, warn: Number(tempMatch[1]) >= 37.5 });
+      }
+      const sugarMatch = rawText.match(/혈당[^\d]*(\d{2,3})/);
+      if (sugarMatch) {
+        updates.sugar = Number(sugarMatch[1]);
+        tags.push({ label: '혈당', val: `${sugarMatch[1]} mg/dL`, warn: Number(sugarMatch[1]) < 70 || Number(sugarMatch[1]) >= 200 });
+      }
+      const waterMatch = rawText.match(/(\d{3,4})\s*ml/i);
+      if (waterMatch) {
+        updates.water = Number(waterMatch[1]);
+        tags.push({ label: '수분 섭취', val: `${waterMatch[1]} mL`, warn: Number(waterMatch[1]) < 700 });
+      } else if (/물.*거부|물 안/.test(rawText)) {
+        updates.water = 480;
+        tags.push({ label: '수분 섭취', val: '480 mL (거부)', warn: true });
+      }
+      if (/전량|완식/.test(rawText)) {
+        updates.meal = 100;
+        tags.push({ label: '식사량', val: '100% 완식', warn: false });
+      } else if (/반밖에|식욕.*없|안 잡숫|안 드/.test(rawText)) {
+        updates.meal = 50;
+        tags.push({ label: '식사량', val: '50% 저하', warn: true });
+      }
+      if (/휘청|낙상|넘어|주저앉/.test(rawText)) {
+        updates.falls = 1;
+        tags.push({ label: '낙상·준낙상', val: '1회 발생 (주의)', warn: true });
+      }
+      if (/무릎|통증|시큰|아프|허리/.test(rawText)) {
+        updates.pain = 5;
+        tags.push({ label: '통증 강도', val: 'NRS 5점 (증가)', warn: true });
+      }
+      if (/밤잠|설치|불면/.test(rawText)) {
+        updates.sleep = 4.0;
+        tags.push({ label: '수면 시간', val: '4.0시간 (부족)', warn: true });
+      }
+      if (/발음 어눌|헛소리|혼동/.test(rawText)) {
+        updates.speech = 52;
+        tags.push({ label: '발음·인지', val: '52점 (급저하)', warn: true });
+      }
+      if (/소변|배뇨통|변을/.test(rawText)) {
+        updates.bowel = 52;
+        tags.push({ label: '대소변 패턴', val: '이상 징후 감지', warn: true });
+      }
+      if (tags.length === 0) {
+        tags.push({ label: '일상 돌봄', val: '특이사항 관찰 완료', warn: false });
+      }
+
+      // 3. Build formal NHIS draft & Guardian KakaoTalk draft
+      const matchedNames = matched.map(d => d.name).join(', ') || '특이 이상징후 없음(양호)';
+      const nhisDraft = `[상태변화 및 급여제공기록]\n• 수급자: ${senior.name} (${senior.grade}) / 작성자: 허석범 요양보호사\n• 현장 관찰 내용: ${rawText}\n• AI 감지 항목: ${matchedNames} (${overall})\n• 조치 사항: ${overall === '응급 119' ? '즉시 119 신고 준비 및 원장·간호사·보호자 긴급 연락 실시.' : overall === '정상' ? '신체·정서 상태 매우 양호하며 예정된 급여 제공 정상 완료함.' : '원장·간호사에게 즉시 보고하여 활력징후 재점검 및 안정 조치 시행함.'}`;
+
+      const kakaoDraft = overall === '정상'
+        ? `안녕하세요, ${senior.guardian}! 오늘 ${senior.name}께서 식사와 활동 모두 편안하고 즐겁게 잘 지내셨습니다. 건강 지표도 안정적으로 유지되고 있으니 안심하세요.`
+        : `안녕하세요, ${senior.guardian}. 오늘 돌봄 중 ${senior.name}께 [${matchedNames}] 관련 변화가 관찰되어 제가 바로 살피고 원장님·간호사님께 보고드렸습니다. 현재 안전하게 안정을 돕고 있으며, 추가 경과를 곧 다시 안내드리겠습니다.`;
+
+      lastAnalysis = { rawText, matched, overall, updates, tags, nhisDraft, kakaoDraft, matchedNames };
+
+      // Render UI
+      setProgressStep(2);
+      document.getElementById('aiWorkspace').classList.remove('hidden');
+      document.getElementById('analyzedRawQuote').textContent = `“${rawText}”`;
+
+      const sevBadge = document.getElementById('overallSeverityBadge');
+      sevBadge.textContent = overall;
+      sevBadge.className = `text-xs font-extrabold px-3 py-1 rounded-full ${
+        overall === '응급 119' ? 'bg-red-600 text-white' :
+        overall === '즉시 간호사·원장 보고' ? 'bg-orange-500 text-white' :
+        overall === '주의 관찰' ? 'bg-amber-100 text-amber-900 border border-amber-300' :
+        'bg-emerald-100 text-emerald-800 border border-emerald-300'
+      }`;
+
+      const dList = document.getElementById('detectedDiseaseList');
+      if (matched.length === 0) {
+        dList.innerHTML = `
+          <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-900 font-semibold">
+            🟢 감지된 응급·이상징후가 없습니다. 어르신의 일상 돌봄 상태가 양호합니다.
+          </div>`;
+      } else {
+        dList.innerHTML = matched.map(d => `
+          <div class="p-4 rounded-xl border ${d.severity === '응급' ? 'bg-red-50 border-red-300' : d.severity === '경고' ? 'bg-orange-50 border-orange-300' : 'bg-amber-50 border-amber-200'} space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-extrabold text-slate-900">${d.name}</span>
+              <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full ${d.severity === '응급' ? 'bg-red-600 text-white' : d.severity === '경고' ? 'bg-orange-600 text-white' : 'bg-amber-500 text-white'}">${d.severity}</span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">${d.desc}</p>
+            <p class="text-xs font-bold ${d.severity === '응급' ? 'text-red-800' : 'text-slate-800'}">
+              👉 대응: ${d.severity === '응급' ? d.emergencyGuide : d.doctorGuide}
+            </p>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('extractedTagsGrid').innerHTML = tags.map(t => `
+        <div class="p-3 rounded-xl border ${t.warn ? 'bg-orange-50 border-orange-200' : 'bg-slate-50 border-slate-200'}">
+          <p class="text-[11px] font-bold text-slate-500">${t.label}</p>
+          <p class="text-sm font-extrabold mt-0.5 ${t.warn ? 'text-orange-700' : 'text-[#14284B]'}">${t.val}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('draftNhisText').value = nhisDraft;
+      document.getElementById('draftGuardianName').textContent = senior.guardian;
+      document.getElementById('draftKakaoText').value = kakaoDraft;
+
+      document.getElementById('aiWorkspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function speakAnalysisResult() {
+      if (!lastAnalysis) return;
+      speakText(`허석범 요양보호사님, 분석 결과는 ${lastAnalysis.overall}입니다. 감지된 항목은 ${lastAnalysis.matchedNames}입니다.`);
+    }
+
+    function approveAndSendAll() {
+      if (!lastAnalysis) return;
+      const senior = SENIORS[currentSeniorIdx];
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const dateStr = `2026-12-03 ${timeStr}`;
+
+      // 1. Dynamically update senior's 30-day dataset (Today = index 29)
+      Object.entries(lastAnalysis.updates).forEach(([k, v]) => {
+        if (senior.metrics[k]) senior.metrics[k][29] = v;
+      });
+
+      // 2. Save to NHIS Forms
+      const newFormId = 'f' + Date.now();
+      savedForms.unshift({
+        id: newFormId,
+        date: dateStr,
+        seniorId: senior.id,
+        seniorName: senior.name,
+        tags: lastAnalysis.tags.map(t => `${t.label}: ${t.val}`).join(' · '),
+        body: document.getElementById('draftNhisText').value
+      });
+      selectedFormId = newFormId;
+
+      // 3. Log Alert if not normal
+      if (lastAnalysis.overall !== '정상') {
+        alertsLog.unshift({
+          id: 'a' + Date.now(),
+          time: timeStr,
+          seniorName: senior.name,
+          severity: lastAnalysis.overall === '응급 119' ? '응급' : '경고',
+          title: `${lastAnalysis.matchedNames}`,
+          desc: `허석범 요양보호사 확인 · 원장/간호사 알림 연계 완료`,
+          resolved: false
+        });
+      }
+
+      // 4. Send KakaoTalk message
+      kakaoMessages.push({
+        from: 'center',
+        time: `오늘 ${timeStr}`,
+        seniorId: senior.id,
+        text: `${document.getElementById('draftKakaoText').value}\n— 경산 온마을 주간보호센터 · 담당 요양보호사 허석범 드림`
+      });
+
+      setProgressStep(3);
+      showToast('✅ 허석범님 승인 완료! 공단 서식 저장, 30일 차트 반영 및 보호자 카톡 발송이 끝났습니다.');
+    }
+
+    // =========================================================================
+    // 9. TAB 2: 30-DAY ANALYSIS (15 METRICS + INTERACTIVE SVG CHART)
+    // =========================================================================
+    function renderMetricFilters() {
+      const cats = ['전체', '활력징후·신체', '생활·섭취·배설', '인지·정서·안전'];
+      document.getElementById('metricCategoryFilters').innerHTML = cats.map(c => `
+        <button onclick="setMetricCat('${c}')" class="px-3 py-1.5 rounded-full text-xs font-bold transition border ${
+          c === metricCatFilter ? 'bg-[#14284B] text-white border-[#14284B]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+        }">${c}</button>
+      `).join('');
+    }
+
+    function setMetricCat(c) {
+      metricCatFilter = c;
+      renderMetricFilters();
+      renderMetricsGrid();
+    }
+
+    function getMetricStatus(meta, series) {
+      const today = series[29];
+      const avg = series.reduce((a, b) => a + b, 0) / series.length;
+      const isAbnormal = meta.invertHighBad
+        ? today > meta.baseMax
+        : (today < meta.baseMin || today > meta.baseMax);
+      const diffPct = avg !== 0 ? Math.round(((today - avg) / avg) * 100) : 0;
+      return { today, avg: Number(avg.toFixed(1)), isAbnormal, diffPct };
+    }
+
+    function renderAnalysisTab() {
+      const s = SENIORS[currentSeniorIdx];
+      document.getElementById('elderFriendlySummary').textContent = s.elderSummary;
+      document.getElementById('caregiverSummaryList').innerHTML = s.caregiverSummary.map(item => `
+        <li class="leading-relaxed font-medium">${item}</li>
+      `).join('');
+      renderMetricsGrid();
+      renderTrendChart(selectedMetricKey);
+    }
+
+    function renderMetricsGrid() {
+      const s = SENIORS[currentSeniorIdx];
+      const filtered = METRIC_META.filter(m => metricCatFilter === '전체' || m.cat === metricCatFilter);
+      document.getElementById('metricsGrid').innerHTML = filtered.map(m => {
+        const series = s.metrics[m.key];
+        const st = getMetricStatus(m, series);
+        const active = m.key === selectedMetricKey;
+        const badgeTxt = st.isAbnormal ? '기준선 이탈 · 주의' : '안정 유지';
+        const badgeCls = st.isAbnormal ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700';
+
+        return `
+          <button onclick="selectMetric('${m.key}')" class="text-left p-4 rounded-2xl border transition ${
+            active ? 'bg-blue-50/70 border-[#14284B] ring-2 ring-[#14284B]/20 shadow-sm' : 'bg-white border-slate-200 hover:border-blue-300'
+          }">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-500">${m.name}</span>
+              <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full ${badgeCls}">${badgeTxt}</span>
+            </div>
+            <div class="flex items-baseline justify-between mt-2">
+              <p class="text-2xl font-extrabold ${st.isAbnormal ? 'text-red-600' : 'text-[#14284B]'}">
+                ${st.today}<span class="text-xs font-semibold text-slate-500 ml-1">${m.unit}</span>
+              </p>
+              <span class="text-xs font-semibold text-slate-500">30일 평균 ${st.avg}${m.unit}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectMetric(key) {
+      selectedMetricKey = key;
+      renderMetricsGrid();
+      renderTrendChart(key);
+    }
+
+    function renderTrendChart(key) {
+      const s = SENIORS[currentSeniorIdx];
+      const meta = METRIC_META.find(m => m.key === key);
+      const series = s.metrics[key];
+      const st = getMetricStatus(meta, series);
+
+      document.getElementById('chartMetricTitle').textContent = `${meta.name} (${s.name})`;
+      document.getElementById('chartMetricDesc').textContent = meta.desc;
+      const badge = document.getElementById('chartMetricBadge');
+      badge.textContent = st.isAbnormal ? `오늘 ${st.today}${meta.unit} (기준선 이탈)` : `오늘 ${st.today}${meta.unit} (안정)`;
+      badge.className = `text-xs font-extrabold px-2.5 py-0.5 rounded-full ${st.isAbnormal ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`;
+
+      const W = 860, H = 250, padL = 52, padR = 24, padT = 24, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const minVal = Math.min(...series, meta.baseMin) - (meta.baseMax - meta.baseMin || 2) * 0.25;
+      const maxVal = Math.max(...series, meta.baseMax) + (meta.baseMax - meta.baseMin || 2) * 0.25;
+      const span = (maxVal - minVal) || 1;
+
+      const xPos = i => padL + (i / 29) * plotW;
+      const yPos = v => padT + plotH - ((v - minVal) / span) * plotH;
+
+      const bandY1 = yPos(Math.min(maxVal, meta.baseMax));
+      const bandY2 = yPos(Math.max(minVal, meta.baseMin));
+      const bandH = Math.max(4, bandY2 - bandY1);
+
+      const points = series.map((v, i) => `${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`).join(' ');
+
+      let svgHtml = `
+        <rect x="${padL}" y="${bandY1.toFixed(1)}" width="${plotW}" height="${bandH.toFixed(1)}" fill="#DCFCE7" opacity="0.65" rx="4" />
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#CBD5E1" stroke-width="1" />
+        <line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}" stroke="#CBD5E1" stroke-width="1" />
+        <text x="${padL - 8}" y="${padT + 4}" text-anchor="end" font-size="11" fill="#64748B">${maxVal.toFixed(0)}</text>
+        <text x="${padL - 8}" y="${padT + plotH}" text-anchor="end" font-size="11" fill="#64748B">${minVal.toFixed(0)}</text>
+        <polyline fill="none" stroke="#14284B" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" points="${points}" />
+      `;
+
+      series.forEach((v, i) => {
+        const cx = xPos(i).toFixed(1);
+        const cy = yPos(v).toFixed(1);
+        const isBad = meta.invertHighBad ? v > meta.baseMax : (v < meta.baseMin || v > meta.baseMax);
+        const dayLabel = i === 29 ? '오늘' : `D-${29 - i}`;
+        const r = i === 29 ? 6 : (isBad ? 5 : 3.5);
+        const fill = isBad ? '#DC2626' : (i === 29 ? '#0F766E' : '#2563EB');
+
+        svgHtml += `
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="#FFFFFF" stroke-width="1.5" class="cursor-pointer"
+            onmouseenter="showChartTip('${dayLabel}', '${v}', '${meta.unit}', ${isBad})"
+            onclick="showChartTip('${dayLabel}', '${v}', '${meta.unit}', ${isBad})" />
+        `;
+        if (i === 0 || i === 9 || i === 19 || i === 29) {
+          svgHtml += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="11" font-weight="${i === 29 ? '700' : '500'}" fill="${i === 29 ? '#14284B' : '#64748B'}">${dayLabel}</text>`;
+        }
+      });
+
+      document.getElementById('trendSvg').innerHTML = svgHtml;
+    }
+
+    function showChartTip(day, val, unit, isBad) {
+      document.getElementById('chartTooltipBar').innerHTML = `
+        <span>📅 선택 시점: <strong>${day}</strong> · 측정값: <strong class="${isBad ? 'text-red-600' : 'text-[#14284B]'}">${val} ${unit}</strong></span>
+        <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full ${isBad ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}">
+          ${isBad ? '⚠️ 개인 30일 기준선 이탈' : '✅ 개인 기준선 내 안정'}
+        </span>
+      `;
+    }
+
+    // =========================================================================
+    // 10. TAB 3: 22-CONDITION DISEASE & SYMPTOM ENCYCLOPEDIA
+    // =========================================================================
+    function renderDiseaseFilters() {
+      const cats = ['전체', '응급 경고 징후', '만성질환', '인지·신경', '호흡기', '소화기', '비뇨기', '피부·근골격'];
+      document.getElementById('diseaseCategoryFilters').innerHTML = cats.map(c => `
+        <button onclick="setDiseaseCat('${c}')" class="px-3 py-1.5 rounded-full text-xs font-bold transition border ${
+          c === diseaseCatFilter ? 'bg-[#14284B] text-white border-[#14284B]' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+        }">${c}</button>
+      `).join('');
+    }
+
+    function setDiseaseCat(c) {
+      diseaseCatFilter = c;
+      renderDiseaseFilters();
+      renderDiseaseGrid();
+    }
+
+    function renderDiseaseGrid() {
+      const q = (document.getElementById('diseaseSearchInput')?.value || '').trim();
+      const s = SENIORS[currentSeniorIdx];
+      const list = DISEASES.filter(d => {
+        const matchCat = diseaseCatFilter === '전체' || d.cat === diseaseCatFilter;
+        const matchQ = !q || d.name.includes(q) || d.desc.includes(q) || d.keywords.some(k => k.includes(q));
+        return matchCat && matchQ;
+      });
+
+      document.getElementById('diseaseGrid').innerHTML = list.map(d => {
+        const pinned = s.pinnedDiseases.includes(d.id);
+        const sevCls = d.severity === '응급' ? 'bg-red-600 text-white' : d.severity === '경고' ? 'bg-orange-500 text-white' : 'bg-amber-100 text-amber-900';
+        return `
+          <div onclick="openDiseaseModal('${d.id}')" class="cursor-pointer bg-white rounded-2xl border ${pinned ? 'border-teal-400 ring-1 ring-teal-200' : 'border-slate-200'} p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-[11px] font-bold text-slate-500">${d.cat} ${pinned ? '· 📌 모니터링 중' : ''}</span>
+                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full ${sevCls}">${d.severity}</span>
+              </div>
+              <h4 class="text-base font-extrabold text-[#14284B]">${d.name}</h4>
+              <p class="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">${d.desc}</p>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-bold text-blue-700">
+              <span>상세 경고 징후 및 119·진료 기준 보기</span>
+              <span>→</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openDiseaseModal(id) {
+      const d = DISEASES.find(x => x.id === id);
+      const s = SENIORS[currentSeniorIdx];
+      const pinned = s.pinnedDiseases.includes(id);
+
+      document.getElementById('modalDiseaseCat').textContent = `${d.cat} · 위험도: ${d.severity}`;
+      document.getElementById('modalDiseaseName').textContent = d.name;
+      document.getElementById('modalDiseaseDesc').textContent = d.desc;
+      document.getElementById('modalDiseaseSigns').innerHTML = d.signs.map(sg => `<li>• ${sg}</li>`).join('');
+      document.getElementById('modalDiseaseKeywords').innerHTML = d.keywords.map(kw => `<span class="px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-xs font-bold text-blue-800">#${kw}</span>`).join('');
+      document.getElementById('modalGuideCaregiver').textContent = d.caregiverGuide;
+      document.getElementById('modalGuideDoctor').textContent = d.doctorGuide;
+      document.getElementById('modalGuideEmergency').textContent = d.emergencyGuide;
+
+      const pinBtn = document.getElementById('modalPinBtn');
+      pinBtn.textContent = pinned ? '📌 어르신 모니터링 핀 해제' : '📌 어르신 주의 질환으로 핀 고정';
+      pinBtn.onclick = () => {
+        if (pinned) s.pinnedDiseases = s.pinnedDiseases.filter(x => x !== id);
+        else s.pinnedDiseases.push(id);
+        closeDiseaseModal();
+        renderDiseaseGrid();
+        showToast(pinned ? '주의 질환 핀을 해제했습니다.' : `${s.name} 주의 질환으로 핀 고정했습니다.`);
+      };
+
+      document.getElementById('modalSimBtn').onclick = () => {
+        closeDiseaseModal();
+        switchTab('voice');
+        const simText = `${s.name}께 ${d.keywords.slice(0, 2).join(', ')} 증상이 관찰되었습니다. (${d.name} 의심)`;
+        document.getElementById('customSymptomInput').value = simText;
+        analyzeReportText(simText);
+      };
+
+      document.getElementById('diseaseModal').classList.remove('hidden');
+    }
+
+    function closeDiseaseModal() {
+      document.getElementById('diseaseModal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 11. TAB 4: NHIS OFFICIAL FORMS CENTER
+    // =========================================================================
+    function renderFormsTab() {
+      document.getElementById('formsCount').textContent = savedForms.length;
+      document.getElementById('savedFormsList').innerHTML = savedForms.map(f => `
+        <button onclick="selectForm('${f.id}')" class="w-full text-left p-3.5 rounded-xl border transition ${
+          f.id === selectedFormId ? 'bg-blue-50 border-[#14284B]' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+        }">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span class="text-[#14284B]">${f.seniorName}</span>
+            <span class="text-slate-400">${f.date}</span>
+          </div>
+          <p class="text-xs text-slate-600 mt-1 truncate">${f.tags}</p>
+        </button>
+      `).join('');
+
+      const active = savedForms.find(f => f.id === selectedFormId) || savedForms[0];
+      if (active) {
+        document.getElementById('nhisDocDate').textContent = active.date;
+        document.getElementById('nhisDocSenior').textContent = active.seniorName;
+        document.getElementById('nhisDocTags').textContent = active.tags;
+        document.getElementById('nhisDocBody').textContent = active.body;
+      }
+    }
+
+    function selectForm(id) {
+      selectedFormId = id;
+      renderFormsTab();
+    }
+
+    // =========================================================================
+    // 12. TAB 5: ALERTS & KAKAOTALK GUARDIAN CENTER
+    // =========================================================================
+    function renderAlertsTab() {
+      const s = SENIORS[currentSeniorIdx];
+      const activeCount = alertsLog.filter(a => !a.resolved).length;
+      document.getElementById('activeAlertCount').textContent = `미조치 ${activeCount}건`;
+
+      document.getElementById('alertsLogList').innerHTML = alertsLog.map(a => `
+        <div class="p-4 rounded-xl border ${a.resolved ? 'bg-slate-50 border-slate-200 opacity-75' : a.severity === '응급' ? 'bg-red-50 border-red-300' : 'bg-orange-50 border-orange-200'} space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold ${a.severity === '응급' ? 'text-red-700' : 'text-orange-700'}">${a.seniorName} · ${a.severity}</span>
+            <span class="text-xs text-slate-500">${a.time}</span>
+          </div>
+          <p class="text-sm font-extrabold text-slate-900">${a.title}</p>
+          <p class="text-xs text-slate-600">${a.desc}</p>
+          <div class="flex gap-2 pt-1">
+            ${a.resolved
+              ? `<span class="text-xs font-bold text-emerald-700">✓ 조치 완료됨</span>`
+              : `<button onclick="resolveAlert('${a.id}')" class="px-3 py-1.5 rounded-lg bg-[#14284B] text-white text-xs font-bold hover:bg-[#1E3A66] transition">조치 완료 처리</button>
+                 <button onclick="showToast('원장·간호사에게 허석범 요양보호사 확인 호출을 전송했습니다.')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-100 transition">원장·간호사 재호출</button>`
+            }
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('kakaoHeaderSub').textContent = `${s.name} · ${s.guardian}`;
+      const msgs = kakaoMessages.filter(m => m.seniorId === s.id);
+      document.getElementById('kakaoChatList').innerHTML = msgs.length ? msgs.map(m => `
+        <div class="flex ${m.from === 'center' ? 'justify-end' : 'justify-start'}">
+          <div class="max-w-[88%] rounded-2xl p-3.5 text-xs sm:text-sm leading-relaxed shadow-sm whitespace-pre-line ${
+            m.from === 'center' ? 'bg-[#FEE500] text-slate-900' : 'bg-white text-slate-800'
+          }">
+            <p>${m.text}</p>
+            <p class="text-[10px] text-slate-500 mt-1.5 text-right">${m.time}</p>
+          </div>
+        </div>
+      `).join('') : `<p class="text-center text-xs text-slate-700 py-8">아직 발송된 안부 메시지가 없습니다. 아래에서 첫 안부를 보내보세요!</p>`;
+    }
+
+    function resolveAlert(id) {
+      const target = alertsLog.find(a => a.id === id);
+      if (target) target.resolved = true;
+      renderAlertsTab();
+      showToast('이상징후 경보를 조치 완료 처리했습니다.');
+    }
+
+    function sendQuickKakao() {
+      const input = document.getElementById('quickKakaoInput');
+      const txt = input.value.trim();
+      if (!txt) return;
+      const s = SENIORS[currentSeniorIdx];
+      const now = new Date();
+      const t = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      kakaoMessages.push({
+        from: 'center',
+        time: `오늘 ${t}`,
+        seniorId: s.id,
+        text: `${txt}\n— 경산 온마을 주간보호센터 · 담당 요양보호사 허석범 드림`
+      });
+      input.value = '';
+      renderAlertsTab();
+      showToast(`${s.guardian}께 카카오톡 안부 메시지를 발송했습니다.`);
+    }
+
+    // =========================================================================
+    // 13. TOAST HELPER
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 3200);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
